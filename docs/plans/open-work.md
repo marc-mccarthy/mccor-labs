@@ -1,6 +1,6 @@
 # Open work
 
-Created: 2026-10-17. Last update: 2026-10-18.
+Created: 2026-10-17. Last update: 2026-11-10.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -121,7 +121,7 @@ T35 go-live.
 ## Owner only
 
 - Enable Bedrock model access, then run P2-T1 and P2-T11.
-- SES production access and a reply test to an outside address (P0-T21); a live form send (P0-T25).
+- A reply test to an outside address (P0-T21; SES production access is on as of 2026-11-10); a live form send (P0-T25).
 - Fill the 6 `TODO(owner)` in `app/web/src/content/legal.ts` (6 privacy date, 21 PO box, 277 terms
   date, 284 attorney review, 329 liability wording, 338 governing law); counsel review.
 - Approve privacy text (P0-T23, P2-T31, P3-T29); confirm 24-month retention and mailbox MFA
@@ -244,7 +244,7 @@ Pause each finished clip on its last frame and screenshot it. Use that screensho
 
 ## Unverified (needs AWS or the owner)
 
-SES production access (P0-T21); privacy approvals (P0-T23, P2-T31, P3-T29); live form email check
+SES reply test to an outside address (P0-T21); privacy approvals (P0-T23, P2-T31, P3-T29); live form email check
 (P0-T25); P2-T1 pre-flight; P2-T34 cost gate; P3-T20 and T21 `terraform plan` checks; mailbox MFA
 claim (`legal.ts:193`); mobile Lighthouse (last 59); 24-month retention confirmation; contact,
 feedback and digest smoke tests; guardrail and brake applied in AWS; Bedrock request logging off;
@@ -398,7 +398,7 @@ Every task runs `pnpm -F web exec tsc --noEmit`, `pnpm -F web lint` and `pnpm -F
 
 ### Dependencies and order
 
-0. Phase 0 and "Send us this result" do not go live until a test reply from a `@mccorlabs.com` mailbox reaches an outside address (hole 1: SES sandbox, production access denied).
+0. Phase 0 and "Send us this result" do not go live until a test reply from a `@mccorlabs.com` mailbox reaches an outside address (hole 1: SES production access is on as of 2026-11-10; the reply test is still pending).
 1. Phase 0 before "Send us this result" posts; until then it falls back to mailto.
 2. Phase 1 needs nothing in AWS.
 3. Phase 2 needs phase 0's `/api/*` wiring, the spend brake, the recorded trace, and owner-approved privacy text.

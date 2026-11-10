@@ -99,28 +99,27 @@ Role, policy, log group and function are repeated in `lab_api/main.tf`, `feedbac
 
 The mail server (`infra/modules/mailserver`) is the largest fixed cost: `t4g.small`, Elastic IP,
 two 20 GB gp3 volumes, 6-hourly snapshots and a health check, about $20 a month. Outside the module
-only `ses_identity_arn` and `alerts_topic_arn` are read (`infra/main.tf:60,64`).
+only `ses_identity_arn` and `alerts_topic_arn` are read (`infra/main.tf:60,64`). SES production
+access is on (`aws sesv2 get-account`: `ProductionAccessEnabled: true`, 2026-11-10).
 
-- ST1 Prerequisite: SES production access (`open-work.md` P0-T21). Forwarding to verified
-  addresses works in the sandbox; replies to outside addresses do not.
-- ST2 Rename the module to `infra/modules/mail` with a `moved` block per kept resource, so SES
+- ST1 Rename the module to `infra/modules/mail` with a `moved` block per kept resource, so SES
   identity, DKIM, SPF, DMARC, BIMI, the SMTP IAM user and key, the `smtp_password` parameter, the
   SNS alerts topic and the `bounces` alarm are not recreated.
-- ST3 Replace `MAILBOXES` (local part => display name) with `MAIL_FORWARDS` (local part =>
+- ST2 Replace `MAILBOXES` (local part => display name) with `MAIL_FORWARDS` (local part =>
   destination address). `ADMIN_MAILBOX` stays and is validated against its keys; it still feeds
   `contact_to` (`infra/main.tf:62`) and the DMARC `rua` (`mailserver/main.tf:333`).
-- ST4 Inbound: MX `10 inbound-smtp.<region>.amazonaws.com`; one active
+- ST3 Inbound: MX `10 inbound-smtp.<region>.amazonaws.com`; one active
   `aws_ses_receipt_rule_set` with a rule for every `MAIL_FORWARDS` address, spam and virus scan on,
   actions S3 then Lambda; private S3 bucket with a 7-day expiry.
-- ST5 Forward Lambda `app/api/src/handlers/forward.ts`, same shape as `digest.ts` and wired like
+- ST4 Forward Lambda `app/api/src/handlers/forward.ts`, same shape as `digest.ts` and wired like
   `digest.tf`: drop on `spamVerdict` or `virusVerdict` FAIL, read the raw message from S3, set
   `From` to the receiving address with the original sender's name, `Reply-To` to the original
   sender, strip `Return-Path`, `Sender` and `DKIM-Signature`, `SendRawEmail` to the destination.
   IAM: `s3:GetObject` on the bucket, `ses:SendRawEmail` on the domain identity only.
-- ST6 Outbound: each person adds Gmail "Send mail as" (or their client's equivalent) with
+- ST5 Outbound: each person adds Gmail "Send mail as" (or their client's equivalent) with
   `email-smtp.<region>.amazonaws.com:587`, STARTTLS, the SMTP key id and `smtp_password`. SPF stays
   `include:amazonses.com -all`; DKIM is SES's, so DMARC aligns.
-- ST7 Delete: EC2, EIP, both EBS volumes, attachment, VPC, subnet, route table, IGW, security
+- ST6 Delete: EC2, EIP, both EBS volumes, attachment, VPC, subnet, route table, IGW, security
   group, instance role and profile, DLM policy and role, `random_password.mailbox`, mailbox and
   sender-name parameters, `mail_a` record, health check, alarms `smtp_down`, `host`, `disk`,
   `memory`, `snapshots`, `cpu_credits`, `templates/setup.sh.tftpl`,
@@ -130,10 +129,10 @@ only `ses_identity_arn` and `alerts_topic_arn` are read (`infra/main.tf:60,64`).
   (`infra/outputs.tf:28-57`; `addresses` and `alerts_topic_arn` stay), the `MAILBOXES` guard in
   `infra/deploy.sh:7`, the mail-server rows and settings in `README.md:6,28,49,52,75,134`, and
   the mailbox items in `open-work.md` (webmail, mailbox MFA).
-- ST8 Retarget `override_module` in `infra/tests/dns.tftest.hcl:8` and
+- ST7 Retarget `override_module` in `infra/tests/dns.tftest.hcl:8` and
   `infra/tests/evals.tftest.hcl:8` to `module.mail`; tests for `forward.ts` cover header rewrite,
   verdict drop and unknown recipient.
-- ST9 Deploy order: add the destroyed addresses to `infra/destroy-allowlist.txt` for this one
+- ST8 Deploy order: add the destroyed addresses to `infra/destroy-allowlist.txt` for this one
   apply; apply; send a test to each address from an outside account and reply from the client;
   remove the allowlist entries; delete the leftover DLM snapshots by hand
   (`aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Backup,Values=<snapshot_tag>`).
@@ -148,5 +147,4 @@ only `ses_identity_arn` and `alerts_topic_arn` are read (`infra/main.tf:60,64`).
 
 ## Order
 
-T1 and T2 independent. T3, T4, T5 after T2 so the new checks cover them. T6 last, on its own PR,
-after SES production access.
+T1 and T2 independent. T3, T4, T5 after T2 so the new checks cover them. T6 last, on its own PR.

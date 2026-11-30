@@ -1,6 +1,6 @@
 # Open work
 
-Created: 2026-10-17. Last update: 2026-11-10.
+Created: 2026-10-17. Last update: 2026-11-30.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -14,7 +14,11 @@ their code is the reference (map under "Live lab plan").
 
 - Bedrock model access is not enabled. All 5 eval runs failed with `Error 002: Access to Bedrock
 models is not allowed for this account` (latest run 39091157242, 2026-10-18). It blocks the live
-  lab (M4) and the first eval trace (P3-T30). The owner is waiting on AWS.
+  lab (M4) and the first eval trace (P3-T30).
+- AWS Support case 179313023300256 ("Bedrock Access", account 150701180133): the AWS reply on
+  2026-11-25 confirms entitlements are in place and says the Bedrock service team is clearing an
+  account-level restriction. No owner action is needed; AWS will follow up. Case page:
+  https://console.aws.amazon.com/support/home#/case/?displayId=179313023300256
 
 ## How this runs
 

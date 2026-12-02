@@ -119,7 +119,7 @@ jobs:
           terraform_version: '1.16.1'
           terraform_wrapper: false
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5
         with:
           role-to-assume: arn:aws:iam::150701180133:role/mccorlabs-github-terraform
           aws-region: ${{ env.AWS_REGION }}
@@ -173,7 +173,7 @@ jobs:
           BUILT: ${{ needs.build.outputs.site_url }}
           APPLIED: ${{ needs.terraform.outputs.site_url }}
         run: test "$BUILT" = "$APPLIED"
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5
         with:
           role-to-assume: ${{ needs.terraform.outputs.deploy_role_arn }}
           aws-region: ${{ env.AWS_REGION }}

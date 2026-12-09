@@ -21,7 +21,9 @@ export interface Service {
 }
 
 export interface ProofPoint {
-  text: string
+  title: string
+  detail: string
+  building?: boolean
 }
 
 export interface Role {

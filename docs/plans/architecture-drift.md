@@ -1,6 +1,6 @@
 # Architecture drift
 
-Created: 2026-10-28 · Updated: 2026-10-28
+Created: 2026-10-28 · Updated: 2026-11-10
 
 ## Goal
 
@@ -13,8 +13,12 @@ Rulings carried over from the review:
 - Ruling: keep Next.js static export, Function URLs, single Terraform root; no Turborepo, API
   Gateway, environments or CDK (cost if wrong: a later migration, none of these block scaling at
   two packages).
-- Ruling: hosted mailbox replaces docker-mailserver on EC2; SES, DKIM, SPF, DMARC, BIMI stay in
-  Terraform (cost if wrong: one month of a $19/yr provider plus re-pointing MX back).
+- Ruling: SES receive-and-forward replaces docker-mailserver on EC2; no mailboxes, each address
+  forwards to a personal inbox and replies go out through SES SMTP. Amazon WorkMail closed to new
+  customers on 2026-04-30 and ends 2027-03-31, so AWS has no mailbox product (cost if wrong:
+  adding a hosted mailbox provider later and re-pointing MX).
+- Ruling: no stored mail is migrated; the owner keeps none (cost if wrong: mail on the EBS volume
+  is gone after the destroy).
 
 ## T1 Shared validation package
 
@@ -91,30 +95,56 @@ Role, policy, log group and function are repeated in `lab_api/main.tf`, `feedbac
 - Ruling: `for_each` over a local map, not a submodule (cost if wrong: a submodule later is a
   mechanical extraction).
 
-## T6 Snapshot retention
+## T6 Mail off EC2 (SES forwarding)
 
-`infra/modules/mailserver/main.tf:376-382` snapshots two volumes every 6 h and keeps 28 each.
+The mail server (`infra/modules/mailserver`) is the largest fixed cost: `t4g.small`, Elastic IP,
+two 20 GB gp3 volumes, 6-hourly snapshots and a health check, about $20 a month. Outside the module
+only `ses_identity_arn` and `alerts_topic_arn` are read (`infra/main.tf:60,64`). SES production
+access is on (`aws sesv2 get-account`: `ProductionAccessEnabled: true`, 2026-11-10).
 
-- ST1 `interval = 24`, `count = 7`.
-- Accept: `aws ec2 describe-snapshots --owner-ids self` drops to 14 or fewer within 8 days.
-
-## T7 Mailbox off EC2
-
-- ST1 Pick provider and create mailboxes for the four names in `TF_VAR_MAILBOXES`.
-- ST2 New module `infra/modules/mail_dns`: SES identity, DKIM, SPF, DMARC, BIMI, MX pointing at
-  the provider, SNS alerts topic. Move resources from `mailserver` with `moved` blocks so SES and
-  DNS are not recreated.
-- ST3 `lab_api` reads `ses_identity_arn` and `alerts_topic_arn` from `mail_dns`.
-- ST4 Delete `infra/modules/mailserver`, its tests, `infra/destroy-allowlist.txt` entries,
-  `TF_VAR_INSTANCE_TYPE`, `TF_VAR_MAIL_VOLUME_GB`, `TF_VAR_ADMIN_MAILBOX` from `app.env`, and the
-  mail sections of `README.md`.
-- ST5 Deploy order: provider mailboxes live, MX switched, mail verified both directions, then the
-  EC2 destroy applies.
-- Accept: `terraform plan` destroys only mailserver resources; mail to and from each mailbox works;
-  monthly bill loses the EIP, EBS, snapshot and health-check lines.
-- Ruling: T6 lands even if T7 is deferred (cost if wrong: one trivial revert).
+- ST1 Rename the module to `infra/modules/mail` with a `moved` block per kept resource, so SES
+  identity, DKIM, SPF, DMARC, BIMI, the SMTP IAM user and key, the `smtp_password` parameter, the
+  SNS alerts topic and the `bounces` alarm are not recreated.
+- ST2 Replace `MAILBOXES` (local part => display name) with `MAIL_FORWARDS` (local part =>
+  destination address). `ADMIN_MAILBOX` stays and is validated against its keys; it still feeds
+  `contact_to` (`infra/main.tf:62`) and the DMARC `rua` (`mailserver/main.tf:333`).
+- ST3 Inbound: MX `10 inbound-smtp.<region>.amazonaws.com`; one active
+  `aws_ses_receipt_rule_set` with a rule for every `MAIL_FORWARDS` address, spam and virus scan on,
+  actions S3 then Lambda; private S3 bucket with a 7-day expiry.
+- ST4 Forward Lambda `app/api/src/handlers/forward.ts`, same shape as `digest.ts` and wired like
+  `digest.tf`: drop on `spamVerdict` or `virusVerdict` FAIL, read the raw message from S3, set
+  `From` to the receiving address with the original sender's name, `Reply-To` to the original
+  sender, strip `Return-Path`, `Sender` and `DKIM-Signature`, `SendRawEmail` to the destination.
+  IAM: `s3:GetObject` on the bucket, `ses:SendRawEmail` on the domain identity only.
+- ST5 Outbound: each person adds Gmail "Send mail as" (or their client's equivalent) with
+  `email-smtp.<region>.amazonaws.com:587`, STARTTLS, the SMTP key id and `smtp_password`. SPF stays
+  `include:amazonses.com -all`; DKIM is SES's, so DMARC aligns.
+- ST6 Delete: EC2, EIP, both EBS volumes, attachment, VPC, subnet, route table, IGW, security
+  group, instance role and profile, DLM policy and role, `random_password.mailbox`, mailbox and
+  sender-name parameters, `mail_a` record, health check, alarms `smtp_down`, `host`, `disk`,
+  `memory`, `snapshots`, `cpu_credits`, `templates/setup.sh.tftpl`,
+  `infra/tests/sync-accounts.test.sh`, `infra/tests/sync-names.test.sh` and their steps in
+  `.github/workflows/terraform.yml:40,42`, `INSTANCE_TYPE` and `MAIL_VOLUME_GB` variables, outputs
+  `server_name`, `client_settings`, `public_ip`, `instance_id`, `passwords`
+  (`infra/outputs.tf:28-57`; `addresses` and `alerts_topic_arn` stay), the `MAILBOXES` guard in
+  `infra/deploy.sh:7`, the mail-server rows and settings in `README.md:6,28,49,52,75,134`, and
+  the mailbox items in `open-work.md` (webmail, mailbox MFA).
+- ST7 Retarget `override_module` in `infra/tests/dns.tftest.hcl:8` and
+  `infra/tests/evals.tftest.hcl:8` to `module.mail`; tests for `forward.ts` cover header rewrite,
+  verdict drop and unknown recipient.
+- ST8 Deploy order: add the destroyed addresses to `infra/destroy-allowlist.txt` for this one
+  apply; apply; send a test to each address from an outside account and reply from the client;
+  remove the allowlist entries; delete the leftover DLM snapshots by hand
+  (`aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Backup,Values=<snapshot_tag>`).
+- Accept: `terraform plan` shows moves for kept resources and destroys only the listed ones;
+  `pnpm -F api exec vitest related app/api/src/handlers/forward.ts --run` passes; a message to
+  each address arrives at its destination and a reply from it reaches an outside inbox with DMARC
+  pass; next month's bill has no EC2, EIP, EBS, snapshot or health-check lines.
+- Ruling: forward with `From` rewritten to the receiving address and `Reply-To` set to the sender,
+  not the original `From` (cost if wrong: SES rejects unverified senders and DMARC fails).
+- Ruling: raw mail kept 7 days in S3, then expired (cost if wrong: a lost forward cannot be
+  replayed after a week).
 
 ## Order
 
-T6 first (one line, immediate saving). T1 and T2 independent. T3, T4, T5 after T2 so the new checks
-cover them. T7 last, on its own PR.
+T1 and T2 independent. T3, T4, T5 after T2 so the new checks cover them. T6 last, on its own PR.

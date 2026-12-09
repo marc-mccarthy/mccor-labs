@@ -1,6 +1,6 @@
 # Open work
 
-Created: 2026-10-17. Last update: 2026-10-18.
+Created: 2026-10-17. Last update: 2026-12-08.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -9,12 +9,6 @@ agents graded every line of the old plans and content docs, and a Playwright pas
 CONTENT-TODO, combine-docs-todos, the phone-field plan, the stag-charge prompt notes, the "Should
 This Be AI?" design doc and the phase 0 to 3 plans. Phases 0, 1 and 3 and phone T1 to T8 are shipped;
 their code is the reference (map under "Live lab plan").
-
-## Blocker
-
-- Bedrock model access is not enabled. All 5 eval runs failed with `Error 002: Access to Bedrock
-models is not allowed for this account` (latest run 39091157242, 2026-10-18). It blocks the live
-  lab (M4) and the first eval trace (P3-T30). The owner is waiting on AWS.
 
 ## How this runs
 
@@ -28,7 +22,7 @@ models is not allowed for this account` (latest run 39091157242, 2026-10-18). It
   Architect-tier subagents.
 - Lead B (session `contact-phone-field-cleanup`): M2, `app/web/**` and `.github/workflows/**`.
   Executor-tier subagents.
-- M4 goes to whichever lead is free once Bedrock access is on.
+- M4 goes to whichever lead is free.
 - Make no product or copy decisions. Items under "Owner only" are out of scope for agents.
 
 ## M2 Site fixes (Lead B)
@@ -110,18 +104,24 @@ models is not allowed for this account` (latest run 39091157242, 2026-10-18). It
   `tests/viewer_request.test.mjs`). Not fixing: unknown paths still 301 to a trailing slash before
   the 404; the function cannot see which pages exist without a route list kept in sync with the build.
 
-## M4 Live lab (blocked on Bedrock)
+## M4 Live lab
+
+Bedrock works. AWS Support enabled it on 2026-12-08 (case 179313023300256, account 150701180133),
+after an account-level restriction had failed every eval run with `Error 002: Access to Bedrock
+models is not allowed for this account`. A Nova 2 Lite `Converse` call answered on 2026-12-08, and
+eval run 48239882882 passed through the `mccorlabs-github-evals` role on 2026-12-09. AWS granted
+default quotas only; ask on the case for more if the lab hits them.
 
 Design and tasks are in "Live lab design" and "Live lab plan" below. Not built: T12 replay loader,
 T13–T14 `handlers/lab.ts`, T15 `lab.zip`, T18 lab Lambda, Function URL, `/api/lab/*` route, reserved
 concurrency and drift test, T20 recorded-trace exports, T28 `RecordedRace`, T32 live e2e and CI flag.
-Waiting on Bedrock and the owner: P2-T1 pre-flight, T11 traces, T31 privacy approval, T34 cost gate,
+Waiting on the owner: P2-T1 pre-flight, T11 traces, T31 privacy approval, T34 cost gate,
 T35 go-live.
 
 ## Owner only
 
-- Enable Bedrock model access, then run P2-T1 and P2-T11.
-- SES production access and a reply test to an outside address (P0-T21); a live form send (P0-T25).
+- Run P2-T1 and P2-T11.
+- A reply test to an outside address (P0-T21; SES production access is on as of 2026-11-10); a live form send (P0-T25).
 - Fill the 6 `TODO(owner)` in `app/web/src/content/legal.ts` (6 privacy date, 21 PO box, 277 terms
   date, 284 attorney review, 329 liability wording, 338 governing law); counsel review.
 - Approve privacy text (P0-T23, P2-T31, P3-T29); confirm 24-month retention and mailbox MFA
@@ -132,15 +132,13 @@ T35 go-live.
   Source text for these is in `docs/content/careers.md` and `job-postings.md`.
 - The careers intro and a contact-form pointer from Careers are not on the site (`careers.md`).
 - Contact success text "We will reply by email." (`ui.ts:53`) promises no reply time; the owner decides once the SES reply test passes.
-- Whether the Medicare and sports-franchise work was firm work or the founder's employer work, and whether the sector may be named.
 - `docs/content/careers.md` does not know the live Software Engineer II role; `job-postings.md` contradicts itself (full-time against contract-to-start; an "offer stage" line no posting has). Fix before using them.
 - Services says "how we price it" (`services/page.tsx:13,21`) and shows no price.
 - "Senior" wording (`site.ts:4,6`) against the founder bio (`team.ts:10`).
 - Team names are initials only, with no profile links.
 - No social proof: no testimonials, LLC name, address or profile links (`Footer.tsx:36`).
 - No Services-page link to the lab; it waits on the client claims.
-- P1-T28 five moderated sessions and a screen-reader check; P3-T1 "Confirmed" name-map column; P3-T30
-  first eval run once Bedrock works.
+- P1-T28 five moderated sessions and a screen-reader check; P3-T1 "Confirmed" name-map column.
 - Stag charge hero video: the Kling prompt chain is under "Stag charge video prompts" below. Whether the video is finished is unknown.
 
 ## Stag charge video prompts
@@ -244,7 +242,7 @@ Pause each finished clip on its last frame and screenshot it. Use that screensho
 
 ## Unverified (needs AWS or the owner)
 
-SES production access (P0-T21); privacy approvals (P0-T23, P2-T31, P3-T29); live form email check
+SES reply test to an outside address (P0-T21); privacy approvals (P0-T23, P2-T31, P3-T29); live form email check
 (P0-T25); P2-T1 pre-flight; P2-T34 cost gate; P3-T20 and T21 `terraform plan` checks; mailbox MFA
 claim (`legal.ts:193`); mobile Lighthouse (last 59); 24-month retention confirmation; contact,
 feedback and digest smoke tests; guardrail and brake applied in AWS; Bedrock request logging off;
@@ -398,12 +396,12 @@ Every task runs `pnpm -F web exec tsc --noEmit`, `pnpm -F web lint` and `pnpm -F
 
 ### Dependencies and order
 
-0. Phase 0 and "Send us this result" do not go live until a test reply from a `@mccorlabs.com` mailbox reaches an outside address (hole 1: SES sandbox, production access denied).
+0. Phase 0 and "Send us this result" do not go live until a test reply from a `@mccorlabs.com` mailbox reaches an outside address (hole 1: SES production access is on as of 2026-11-10; the reply test is still pending).
 1. Phase 0 before "Send us this result" posts; until then it falls back to mailto.
 2. Phase 1 needs nothing in AWS.
 3. Phase 2 needs phase 0's `/api/*` wiring, the spend brake, the recorded trace, and owner-approved privacy text.
 4. Phase 3 needs phase 2.
-5. Before phase 2, confirm the US inference profile `us.amazon.nova-2-lite-v1:0` is active in the account (`aws bedrock list-inference-profiles --region us-east-1`), and pick a successor before its end of life, no sooner than 2026-12-02.
+5. Before phase 2, confirm the US inference profile `us.amazon.nova-2-lite-v1:0` is active in the account (`aws bedrock list-inference-profiles --region us-east-1`), and pick a successor once AWS announces its end of life (see the Live lab plan "UNVERIFIED").
 
 ### Out of scope
 
@@ -417,7 +415,6 @@ The theme has no semantic status tokens and no hue clearly apart from the warm b
 ### UNVERIFIED
 
 - Whether the account allows reserved concurrency 2.
-- Nova 2 Lite end-of-life date. The model ID and US inference profile are confirmed in the phase 2 plan from the Bedrock user guide.
 - Guardrails prompt-attack billing sits inside the content filter charge (from an AWS blog, not the reference).
 - The 3,000-visitor assumption; the site keeps no analytics.
 - Contrast ratios quoted by the visual reviewer (border on surface 1.17:1, border-strong 3.63:1, brand on elevated 4.98:1) come from its script; the plan's contrast test re-measures them.
@@ -438,7 +435,7 @@ The theme has no semantic status tokens and no hue clearly apart from the warm b
 
 **Status 2026-10-18 (audited against main):**
 
-- Blocked: Bedrock model access is not enabled ("Error 002: Access to Bedrock models is not allowed for this account", eval run 39091157242, 2026-10-18). P2-T1, T11, T34, T35 need it.
+- Bedrock works as of 2026-12-08 (see "M4 Live lab"). P2-T1, T11, T34 and T35 are owner steps.
 - Done (17): T2 `app/api/src/config.ts`; T3 `lab/types.ts`, `lab/validate.ts`; T4 `lab/killFlag.ts`, `lab/logEvent.ts`; T5 `lab/cost.ts`, `scripts/worst-case.ts`; T6 `lab/guardrail.ts`; T7 `lab/argue.ts`; T10 `scripts/record-trace.ts`; T16 `infra/modules/lab_api/guardrail.tf`; T17 `lab_iam.tf`; T19 `brake.tf`; T23 `CostLine.tsx`; T24 `useLabRun.ts`; T25 `RaceLane.tsx`, `LaneParts.tsx`; T26 `RaceInputs.tsx`; T27 `ArgueLane.tsx`; T29 `LiveLabPanel.tsx` + `env.labLive` (`app/web/src/lib/env.ts:59`); T30 privacy text in `legal.ts`. Paths under `app/api/src/` and `app/web/src/components/lab/` unless shown.
 - Done differently from this plan's text (code wins): T8 `lab/race.ts` (labels in the user message, `temperature: 0`), T9 `lab/score.ts` (Jaccard scoring), T21 `lib/labCost.ts` (rounds up, guardrail share), T22 `content/lab/copy.ts` `labLive` (Title Case).
 - Not built: T12 replay loader, T13–T14 `handlers/lab.ts`, T15 `lab.zip`, T18 lab Lambda + Function URL + `/api/lab/*` in `lab_api/outputs.tf` `api_origins` + reserved concurrency + `infraDrift.test.ts`, T20 `recordedRaceTrace`/`recordedArgueTrace`, T28 `RecordedRace`, T32 `lab-live.spec.ts` + CI flag, T33 full verification.
@@ -2492,7 +2489,7 @@ Wait 60 s (flag cache), repeat the curl. Expected: `{"mode":"live","reason":null
 - Whether a second budget with an action has any charge.
 - Whether trivy flags the SSM parameter, log group or Lambda at HIGH or CRITICAL.
 - Phase 0 and phase 1 file contents named in "Interfaces assumed"; each task re-reads them.
-- The Nova 2 Lite end-of-life date: AWS lists "EOL no sooner than Dec 02, 2026" and a legacy period of at least 6 months; pick a successor before then (spec item 5).
+- The Nova 2 Lite end-of-life date. AWS listed "EOL no sooner than Dec 02, 2026", which has passed; on 2026-12-08 `aws bedrock get-foundation-model --model-identifier amazon.nova-2-lite-v1:0` reports `ACTIVE` with no end date. A legacy period of at least 6 months follows any notice; pick a successor then (spec item 5).
 
 ### Open points for the orchestrator
 

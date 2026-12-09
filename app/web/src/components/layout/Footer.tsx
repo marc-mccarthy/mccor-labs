@@ -33,7 +33,11 @@ export function Footer() {
       </Container>
       <Container className="border-t border-border py-6">
         <p className="text-xs text-muted">
-          © {new Date().getFullYear()} {site.name}. {ui.footerRights}
+          © {new Date().getFullYear()} {site.legalName}. {ui.footerRights}{' '}
+          {ui.footerOperator} {ui.footerPhone}:{' '}
+          <a href={site.contactPhoneHref} className={`hover:text-text ${UNDERLINE}`}>
+            {site.contactPhone}
+          </a>
         </p>
       </Container>
     </footer>

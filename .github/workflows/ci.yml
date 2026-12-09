@@ -59,6 +59,7 @@ jobs:
       NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
       NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
       LAB_EVALS_DIR: tests/fixtures/evals
+      NEXT_PUBLIC_LAB_LIVE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

@@ -27,7 +27,7 @@ export const proof: readonly ProofPoint[] = [
       'A fast, accessible site for a Minnesota Medicare agency, with articles, events and online booking built in. Its lead form stores each visitor’s consent word for word, and every lead is saved before it is sent on.',
   },
   {
-    title: 'Twinkle Cities',
+    title: 'Glowsota',
     detail:
       'A web and phone app for families who want to see the season’s best holiday lights. It finds the brightest displays near you and plans a route to see them all, so the night goes to looking, not searching.',
     building: true,

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { labLive } from '@/content/lab/copy'
-import { recordedArgueTrace } from '@/lib/lab'
+import { recordedArgueTrace } from '@/lib/labTraces'
 import { RecordedArgue } from './RecordedArgue'
 
 describe('RecordedArgue', () => {

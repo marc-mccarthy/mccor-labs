@@ -1,7 +1,7 @@
 import { Container } from '@/components/layout/Container'
 import { Section } from '@/components/layout/Section'
 import { labLive } from '@/content/lab/copy'
-import { recordedRaceTrace } from '@/lib/lab'
+import { recordedRaceTrace } from '@/lib/labTraces'
 
 import { RaceLane } from './RaceLane'
 

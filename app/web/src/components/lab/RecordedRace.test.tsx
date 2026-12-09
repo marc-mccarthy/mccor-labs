@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { labLive } from '@/content/lab/copy'
-import { recordedRaceTrace } from '@/lib/lab'
+import { recordedRaceTrace } from '@/lib/labTraces'
 import { RecordedRace } from './RecordedRace'
 
 const { model, program } = recordedRaceTrace.result

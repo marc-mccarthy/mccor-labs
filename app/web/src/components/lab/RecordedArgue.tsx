@@ -2,7 +2,7 @@ import { Container } from '@/components/layout/Container'
 import { Section } from '@/components/layout/Section'
 import { Card } from '@/components/ui/card'
 import { labLive } from '@/content/lab/copy'
-import { recordedArgueTrace } from '@/lib/lab'
+import { recordedArgueTrace } from '@/lib/labTraces'
 
 import { ArgueResultSection } from './ArgueLane'
 

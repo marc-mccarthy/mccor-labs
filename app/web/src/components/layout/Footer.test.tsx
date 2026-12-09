@@ -18,4 +18,10 @@ describe('Footer', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('shows the business phone as a call link', () => {
+    render(<Footer />)
+    const phone = screen.getByRole('link', { name: '+1 (612) 405-7144' })
+    expect(phone).toHaveAttribute('href', 'tel:+16124057144')
+  })
 })

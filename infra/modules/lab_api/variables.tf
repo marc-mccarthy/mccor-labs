@@ -76,7 +76,7 @@ variable "alert_email" {
 variable "brake_usd" {
   description = "Monthly account spend in USD at which the brake denies Bedrock to the lab role"
   type        = number
-  default     = 22
+  default     = 24
 
   validation {
     condition     = var.brake_usd > 0

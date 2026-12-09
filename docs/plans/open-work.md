@@ -29,8 +29,8 @@ their code is the reference (map under "Live lab plan").
 
 - SEO: `alternates.canonical` per page, `openGraph.url`, `og:locale` `en_US`, Organization or
   ProfessionalService JSON-LD in the root layout (`app/web/src/app/layout.tsx:22`).
-- Titles: home `<title>` is only "McCor Labs" and the H1 is a slogan; the 404 page title is also
-  "McCor Labs".
+- Titles: home `<title>` is only "McCarthy Labs" and the H1 is a slogan; the 404 page title is also
+  "McCarthy Labs".
 - `/.well-known/security.txt` (contact and expiry) and `/llms.txt` built from the content modules.
 - Icons: a 180×180 PNG apple-touch-icon and `/favicon.ico` (`layout.tsx:20` points at an SVG; both
   paths 404). No text in the image.
@@ -113,7 +113,12 @@ eval run 48239882882 passed through the `mccorlabs-github-evals` role on 2026-12
 default quotas only; ask on the case for more if the lab hits them.
 
 Design and tasks are in "Live lab design" and "Live lab plan" below. All agent tasks are built.
-Waiting on the owner: T31 privacy approval, T34 cost gate, T35 go-live. Added beyond the plan on
+T31: the owner approved the privacy wording as written on 2026-12-09. T34 on 2026-12-09: lab worst
+case 11.19 USD a month; November was 48.90 USD, 40.50 of it an RDS instance that ran Nov 1-23 and is
+gone; December runs about 10.50 USD a month, so 10.50 + 11.19 + 1.80 = 23.49 is under the 25 USD
+budget, and the owner raised `brake_usd` from 22 to 24 so a worst-case month does not trip the
+brake; the brake action is `STANDBY`, `APPLY_IAM_POLICY`, `AUTOMATIC`. T35: `app.env` sets
+`NEXT_PUBLIC_LAB_LIVE=1`; the kill flag is turned on after that deploy. Added beyond the plan on
 the owner's call (2026-12-09): `RecordedArgue.tsx` shows the recorded argue run next to
 `RecordedRace`, and `alarms.tf` alarms the lab Function URL on 5xx like contact and feedback (a 503
 "busy" reply counts too).
@@ -508,7 +513,7 @@ Design rulings for this phase:
 - Ruling: `ArgueLane` shows the chosen step's verdict `Badge` above the argue text, outside the result `<section>`, so the model's text never sits next to a verdict color (cost if wrong: one more prop on `ArgueLane`).
 - Ruling: every new button uses `Button` `size="md"` (`h-11`, 44 px); the e2e checks each one's bounding box (cost if wrong: none).
 - Ruling: monthly projection uses runs per month of 30 for daily, 52/12 for weekly and 1 for monthly or less, times model cost per example (run cost divided by example count). No frequency gives no projection line (cost if wrong: a rough number labelled "about").
-- Ruling: the spend brake is its own account-wide cost budget `${name}-lab-brake` in `lab_api` with limit `var.brake_usd` (default 22) and the action at 100 percent ACTUAL. It does not reuse the bootstrap budget, which lives in another stack and can be disabled (`infra/bootstrap/variables.tf:22`) (cost if wrong: a second budget, whose charge for an action-enabled budget is UNVERIFIED).
+- Ruling: the spend brake is its own account-wide cost budget `${name}-lab-brake` in `lab_api` with limit `var.brake_usd` (default 24, raised from 22 at the T34 gate) and the action at 100 percent ACTUAL. It does not reuse the bootstrap budget, which lives in another stack and can be disabled (`infra/bootstrap/variables.tf:22`) (cost if wrong: a second budget, whose charge for an action-enabled budget is UNVERIFIED).
 - Ruling: the brake lists its roles in one `local.brake_roles` map of `{ name, arn }`, starting with `lab`. Phase 3 adds its `feedback`, `digest` and eval OIDC roles to that map (built: `infra/modules/lab_api/brake.tf`), so no second budget action is needed (cost if wrong: a role missing from the map keeps spending after the brake fires).
 - Ruling: the Lambda has 512 MB, 15 s timeout, and the Bedrock client uses `maxAttempts: 2` with an 8 s request timeout, under the 20 s browser timeout. One request makes an SSM read, a DynamoDB update and three Bedrock calls, so `LAB_DEADLINE_MS = 12_000` (`config.ts`) starts when the request arrives and aborts all of them through one `AbortSignal`, returning 503 `busy` before the Lambda timeout. `ThrottlingException`, `AbortError`, `TimeoutError`, `ServiceUnavailableException` and `ModelNotReadyException` all return 503 `busy`; other errors return 500. The 8 s `requestTimeout` only logs a warning, because `throwOnRequestTimeout` is not set (`@smithy/node-http-handler`), so the deadline is the real limit (code review, 2026-12-09) (cost if wrong: a slow model run shows the busy state and spends the day's unit).
 - Ruling: CloudWatch log group `/aws/lambda/${name}-lab` with 3-day retention, created by Terraform before the function, matching phase 0's `contact` pattern (default log group name, `depends_on`, no `logging_config`) (cost if wrong: none).

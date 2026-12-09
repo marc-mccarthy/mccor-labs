@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/sections/PageHeader'
 import { CodeBlock } from '@/components/substance/CodeBlock'
 import { fillTemplate, labPageCopy, whyCopy } from '@/content/lab/copy'
 import { RULE_IDS, RUBRIC_VERSION, type RuleId } from '@/content/lab/rubric'
+import { recordedArgueTrace } from '@/lib/labTraces'
 import { readRuleSource } from '@/lib/ruleSource'
 import { pageSeo } from '@/lib/seo'
 
@@ -57,7 +58,10 @@ export default async function LabPage() {
           </ol>
         </Container>
       </Section>
-      <WorkflowBuilder snippets={snippets} />
+      <WorkflowBuilder
+        snippets={snippets}
+        recordedArgueSummary={recordedArgueTrace.request.stepSummary}
+      />
       <RecordedRace />
       <RecordedArgue />
       <Section aria-labelledby="lab-method-heading">

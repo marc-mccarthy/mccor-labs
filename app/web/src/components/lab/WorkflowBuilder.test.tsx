@@ -357,6 +357,35 @@ describe('WorkflowBuilder live lab', () => {
     expect(screen.queryByRole('heading', { name: labLive.panelHeading })).toBeNull()
   })
 
+  it('passes the recorded argue step to the live lab', async () => {
+    mocks.env.labLive = true
+    mocks.postLab.mockResolvedValue({
+      status: 'recorded',
+      reason: 'cap',
+      recordedAt: '2026-10-09T10:00:00Z',
+      result: {
+        kind: 'argue',
+        modelLabel: 'Nova 2 Lite',
+        pricesAsOf: '2026-10-09',
+        text: 'A simple program would do this.',
+        ms: 1400,
+        inputTokens: 600,
+        outputTokens: 120,
+        guardrailUnits: 6,
+        costUsd: 0.0023,
+      },
+      runsLeft: 0,
+    })
+    render(
+      <WorkflowBuilder snippets={snippets} recordedArgueSummary="Sort support emails" />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Load Invoice Intake' }))
+    await userEvent.click(screen.getByRole('button', { name: labLive.argueButton }))
+    expect(
+      await screen.findByText(labLive.recordedArgueFor('Sort support emails')),
+    ).toBeInTheDocument()
+  })
+
   it('mounts the live lab after the summary with exactly one status region', () => {
     mocks.env.labLive = true
     const { container } = render(<WorkflowBuilder snippets={snippets} />)

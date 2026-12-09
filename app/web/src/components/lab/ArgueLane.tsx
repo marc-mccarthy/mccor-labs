@@ -25,6 +25,55 @@ export interface ArgueLaneProps {
 const FIELD =
   'min-h-11 w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-text'
 
+type ShownState = Extract<
+  LaneState<ArgueResult>,
+  { status: 'running' | 'live' | 'recorded' }
+>
+
+export interface ArgueResultSectionProps {
+  readonly state: ShownState
+  readonly recordedSummary?: string
+}
+
+export function ArgueResultSection({ state, recordedSummary }: ArgueResultSectionProps) {
+  const headingId = useId()
+  return (
+    <section
+      aria-labelledby={headingId}
+      aria-busy={state.status === 'running'}
+      className="space-y-4"
+    >
+      <h3 id={headingId} className="font-display text-xl">
+        {labLive.argueHeading}
+      </h3>
+      {state.status === 'recorded' ? (
+        <>
+          <p className="text-sm text-muted">{recordedLabel(state)}</p>
+          {recordedSummary === undefined ? null : (
+            <p className="text-sm text-muted">
+              {labLive.recordedArgueFor(recordedSummary)}
+            </p>
+          )}
+        </>
+      ) : null}
+      {state.status === 'running' ? null : (
+        <>
+          <p className="font-mono text-sm text-muted">{labLive.argueAttribution}</p>
+          <p className="rounded-lg bg-elevated p-4 whitespace-pre-wrap">
+            {state.result.text}
+          </p>
+          <CostLine
+            costUsd={state.result.costUsd}
+            pricesAsOf={state.result.pricesAsOf}
+            runsLeft={state.runsLeft}
+            recorded={state.status === 'recorded'}
+          />
+        </>
+      )}
+    </section>
+  )
+}
+
 export function ArgueLane({
   summary,
   onSummaryChange,
@@ -38,7 +87,6 @@ export function ArgueLane({
   const baseId = useId()
   const inputId = `${baseId}-summary`
   const noticeId = `${baseId}-notice`
-  const headingId = `${baseId}-heading`
   const running = state.status === 'running'
 
   function retry() {
@@ -93,35 +141,7 @@ export function ArgueLane({
       {state.status === 'running' ||
       state.status === 'live' ||
       state.status === 'recorded' ? (
-        <section aria-labelledby={headingId} aria-busy={running} className="space-y-4">
-          <h3 id={headingId} className="font-display text-xl">
-            {labLive.argueHeading}
-          </h3>
-          {state.status === 'recorded' ? (
-            <>
-              <p className="text-sm text-muted">{recordedLabel(state)}</p>
-              {recordedSummary === undefined ? null : (
-                <p className="text-sm text-muted">
-                  {labLive.recordedArgueFor(recordedSummary)}
-                </p>
-              )}
-            </>
-          ) : null}
-          {state.status === 'live' || state.status === 'recorded' ? (
-            <>
-              <p className="font-mono text-sm text-muted">{labLive.argueAttribution}</p>
-              <p className="rounded-lg bg-elevated p-4 whitespace-pre-wrap">
-                {state.result.text}
-              </p>
-              <CostLine
-                costUsd={state.result.costUsd}
-                pricesAsOf={state.result.pricesAsOf}
-                runsLeft={state.runsLeft}
-                recorded={state.status === 'recorded'}
-              />
-            </>
-          ) : null}
-        </section>
+        <ArgueResultSection state={state} recordedSummary={recordedSummary} />
       ) : null}
     </Card>
   )

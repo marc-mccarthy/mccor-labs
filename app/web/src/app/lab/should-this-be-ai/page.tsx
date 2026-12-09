@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Container } from '@/components/layout/Container'
 import { Section } from '@/components/layout/Section'
+import { RecordedArgue } from '@/components/lab/RecordedArgue'
 import { RecordedRace } from '@/components/lab/RecordedRace'
 import { WorkflowBuilder } from '@/components/lab/WorkflowBuilder'
 import { PageHeader } from '@/components/sections/PageHeader'
@@ -58,6 +59,7 @@ export default async function LabPage() {
       </Section>
       <WorkflowBuilder snippets={snippets} />
       <RecordedRace />
+      <RecordedArgue />
       <Section aria-labelledby="lab-method-heading">
         <Container>
           <h2 id="lab-method-heading" className="font-display text-2xl">

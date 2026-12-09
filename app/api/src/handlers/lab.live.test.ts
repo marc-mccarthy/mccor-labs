@@ -10,7 +10,7 @@ import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { mockClient } from 'aws-sdk-client-mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MODEL_LABEL, PRICES_AS_OF } from '../config'
+import { LAB_DEADLINE_MS, MODEL_LABEL, PRICES_AS_OF } from '../config'
 import { runCostUsd } from '../lab/cost'
 import { recordedRace } from '../lab/replay'
 import { programAnswers, scoreAnswers } from '../lab/score'
@@ -111,6 +111,31 @@ function body(result: { body: string }): Record<string, unknown> {
 
 function guardrailInputs() {
   return bedrock.commandCalls(ApplyGuardrailCommand).map((call) => call.args[0].input)
+}
+
+function sendSignals(): unknown[] {
+  return bedrock
+    .calls()
+    .map(
+      (call) => (call.args as unknown[])[1] as { abortSignal?: AbortSignal } | undefined,
+    )
+    .map((options) => options?.abortSignal)
+}
+
+function abortError(): Error {
+  const error = new Error('Request aborted')
+  error.name = 'AbortError'
+  return error
+}
+
+function hangUntilAborted(reached: () => void) {
+  const [signal] = sendSignals().slice(-1) as AbortSignal[]
+  reached()
+  return new Promise((_, reject) => {
+    signal?.addEventListener('abort', () => {
+      reject(abortError())
+    })
+  })
 }
 
 beforeEach(() => {
@@ -350,4 +375,63 @@ describe('lab handler live errors', () => {
     expect(written.join('')).not.toContain('Card charged twice')
     expect(written.join('')).not.toContain('empty_model_output')
   })
+})
+
+describe('lab handler live deadline', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('passes one abort signal to all three Bedrock calls', async () => {
+    guardrail('INPUT', 1)
+    guardrail('OUTPUT', 1)
+    bedrock.on(ConverseCommand).resolves(toolReply(['billing', 'account', 'billing']))
+
+    await setup()(event('/api/lab/race', raceBody))
+
+    const signals = sendSignals()
+    expect(signals).toHaveLength(3)
+    expect(signals[0]).toBeInstanceOf(AbortSignal)
+    expect(new Set(signals).size).toBe(1)
+    expect((signals[0] as AbortSignal).aborted).toBe(false)
+  })
+
+  type Stall = (fake: () => Promise<unknown>) => void
+
+  const stallModel: Stall = (fake) => {
+    guardrail('INPUT', 1)
+    bedrock.on(ConverseCommand).callsFake(fake)
+  }
+  const stallGuardrail: Stall = (fake) => {
+    bedrock.on(ApplyGuardrailCommand).callsFake(fake)
+  }
+
+  it.each([
+    ['race', 'the model', raceBody, stallModel],
+    ['argue', 'the input guardrail', argueBody, stallGuardrail],
+  ] as const)(
+    'returns 503 busy when %s stalls in %s past LAB_DEADLINE_MS',
+    async (kind, _, raw, stall) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const stalled = new Promise<void>((resolve) => {
+        stall(() => hangUntilAborted(resolve))
+      })
+
+      const pending = setup()(event(`/api/lab/${kind}`, raw))
+      await stalled
+      const [signal] = sendSignals().slice(-1) as AbortSignal[]
+      await vi.advanceTimersByTimeAsync(LAB_DEADLINE_MS - 1)
+      expect(signal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      const result = await pending
+
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal?.aborted).toBe(true)
+      expect(result.statusCode).toBe(503)
+      expect(body(result)).toEqual({ reason: 'busy' })
+      expect(logLines()).toEqual([
+        expect.objectContaining({ route: kind, outcome: 'busy', error: 'AbortError' }),
+      ])
+    },
+  )
 })

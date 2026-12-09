@@ -6,6 +6,7 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
 import {
   BEDROCK_CLIENT,
   CAPS,
+  LAB_DEADLINE_MS,
   MAX_BODY_BYTES,
   MODEL_LABEL,
   PRICES_AS_OF,
@@ -72,7 +73,7 @@ interface Lane<Q> {
   cap: number
   validate: (body: unknown) => Q | null
   recorded: Recorded
-  run: (req: Q, runsLeft: number) => Promise<Reply>
+  run: (req: Q, runsLeft: number, signal: AbortSignal) => Promise<Reply>
 }
 
 const ROUTES: Record<string, Kind> = {
@@ -102,7 +103,7 @@ function serverError(error: unknown): Reply {
 function mapError(error: unknown, recorded: Recorded): Reply {
   const name = errorName(error)
   if (name === 'AccessDeniedException') return reply('brake', 200, recorded('off', null))
-  if (name === 'ThrottlingException')
+  if (name === 'ThrottlingException' || name === 'AbortError')
     return { ...reply('busy', 503, { reason: 'busy' }), log: { error: name } }
   return serverError(error)
 }
@@ -127,8 +128,8 @@ function raceOutputText(answers: string[]): string {
 }
 
 export function createLabHandler(deps: LabDeps) {
-  function check(source: 'INPUT' | 'OUTPUT', text: string) {
-    return checkText(deps.bedrock, { ...deps.guardrail, source, text })
+  function check(source: 'INPUT' | 'OUTPUT', text: string, signal: AbortSignal) {
+    return checkText(deps.bedrock, { ...deps.guardrail, source, text }, signal)
   }
 
   function runProgram(examples: RaceExample[], expected: string[]): LaneResult {
@@ -138,14 +139,18 @@ export function createLabHandler(deps: LabDeps) {
     return { answers, ...scoreAnswers(answers, expected), ms, costUsd: 0 }
   }
 
-  async function runRace(req: RaceRequest, runsLeft: number): Promise<Reply> {
+  async function runRace(
+    req: RaceRequest,
+    runsLeft: number,
+    signal: AbortSignal,
+  ): Promise<Reply> {
     const started = deps.clock()
     const expected = req.examples.map((example) => example.expected)
-    const input = await check('INPUT', raceInputText(req.examples))
+    const input = await check('INPUT', raceInputText(req.examples), signal)
     if (input.blocked) return blocked('input', runsLeft)
-    const run = await raceModel(deps.bedrock, req.examples, deps.clock)
+    const run = await raceModel(deps.bedrock, req.examples, deps.clock, signal)
     const program = runProgram(req.examples, expected)
-    const output = await check('OUTPUT', raceOutputText(run.answers))
+    const output = await check('OUTPUT', raceOutputText(run.answers), signal)
     if (output.blocked) return blocked('output', runsLeft)
     const usage = {
       inputTokens: run.inputTokens,
@@ -170,12 +175,16 @@ export function createLabHandler(deps: LabDeps) {
     return live(result, runsLeft, usage)
   }
 
-  async function runArgue(req: ArgueRequest, runsLeft: number): Promise<Reply> {
+  async function runArgue(
+    req: ArgueRequest,
+    runsLeft: number,
+    signal: AbortSignal,
+  ): Promise<Reply> {
     const started = deps.clock()
-    const input = await check('INPUT', req.stepSummary)
+    const input = await check('INPUT', req.stepSummary, signal)
     if (input.blocked) return blocked('input', runsLeft)
-    const run = await argueModel(deps.bedrock, req, deps.clock)
-    const output = await check('OUTPUT', run.text)
+    const run = await argueModel(deps.bedrock, req, deps.clock, signal)
+    const output = await check('OUTPUT', run.text, signal)
     if (output.blocked) return blocked('output', runsLeft)
     const usage = {
       inputTokens: run.inputTokens,
@@ -219,6 +228,18 @@ export function createLabHandler(deps: LabDeps) {
     })
   }
 
+  async function runWithDeadline<Q>(lane: Lane<Q>, req: Q, runsLeft: number) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      controller.abort()
+    }, LAB_DEADLINE_MS)
+    try {
+      return await lane.run(req, runsLeft, controller.signal)
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   async function gate<Q>(kind: Kind, lane: Lane<Q>, event: LabEvent): Promise<Reply> {
     if (!(await deps.isLive())) return reply('off', 200, lane.recorded('off', null))
     const req = lane.validate(parseJsonBody<unknown>(event, MAX_BODY_BYTES))
@@ -226,7 +247,7 @@ export function createLabHandler(deps: LabDeps) {
     const unit = await takeDailyUnit(kind, lane.cap)
     if (!unit.ok) return reply('cap', 200, lane.recorded('cap', 0))
     try {
-      return await lane.run(req, unit.remaining)
+      return await runWithDeadline(lane, req, unit.remaining)
     } catch (error) {
       return mapError(error, lane.recorded)
     }

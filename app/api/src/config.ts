@@ -38,6 +38,7 @@ export const ARGUE = {
 } as const
 
 export const BEDROCK_CLIENT = { maxAttempts: 2, requestTimeoutMs: 8000 } as const
+export const LAB_DEADLINE_MS = 12_000
 
 export const VERDICT_IDS = [
   'plain-code',

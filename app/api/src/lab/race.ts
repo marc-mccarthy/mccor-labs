@@ -101,6 +101,7 @@ export async function raceModel(
   client: BedrockRuntimeClient,
   examples: RaceExample[],
   now: () => number,
+  abortSignal?: AbortSignal,
 ) {
   const { system, user, labels } = buildRacePrompt(examples)
   const started = now()
@@ -113,6 +114,7 @@ export async function raceModel(
       additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } },
       toolConfig: raceToolConfig(labels, examples.length),
     }),
+    { abortSignal },
   )
   const ms = now() - started
   const toolUse = (out.output?.message?.content ?? []).find(

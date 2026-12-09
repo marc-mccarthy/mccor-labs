@@ -18,11 +18,14 @@ export function createKillFlag({
 }: KillFlagOptions) {
   let cached: { value: boolean; at: number } | null = null
 
-  async function read(): Promise<boolean> {
+  async function read(abortSignal?: AbortSignal): Promise<boolean> {
     try {
-      const out = await client.send(new GetParameterCommand({ Name: name }))
+      const out = await client.send(new GetParameterCommand({ Name: name }), {
+        abortSignal,
+      })
       return out.Parameter?.Value === 'true'
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') throw error
       logEvent({
         event: 'kill_flag_error',
         error: error instanceof Error ? error.name : 'unknown',
@@ -31,10 +34,10 @@ export function createKillFlag({
     }
   }
 
-  return async function isLive(): Promise<boolean> {
+  return async function isLive(abortSignal?: AbortSignal): Promise<boolean> {
     const at = now()
     if (cached !== null && at - cached.at < cacheMs) return cached.value
-    const value = await read()
+    const value = await read(abortSignal)
     cached = { value, at }
     return value
   }

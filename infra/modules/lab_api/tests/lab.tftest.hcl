@@ -331,3 +331,65 @@ run "brake_rejects_unknown_extra_role" {
 
   expect_failures = [var.brake_extra_roles]
 }
+
+run "lab_function" {
+  command = plan
+
+  assert {
+    condition     = aws_lambda_function.lab.function_name == "t-lab" && aws_lambda_function.lab.runtime == "nodejs24.x" && tolist(aws_lambda_function.lab.architectures) == tolist(["arm64"]) && aws_lambda_function.lab.handler == "index.handler"
+    error_message = "The lab Lambda must be t-lab on nodejs24.x, arm64, index.handler."
+  }
+
+  assert {
+    condition     = aws_lambda_function.lab.memory_size == 512 && aws_lambda_function.lab.timeout == 15
+    error_message = "The lab Lambda must have 512 MB and a 15 s timeout."
+  }
+
+  assert {
+    condition     = aws_lambda_function.lab.reserved_concurrent_executions == 2
+    error_message = "The lab Lambda must reserve lab_reserved_concurrency, default 2."
+  }
+
+  assert {
+    condition     = tolist(keys(aws_lambda_function.lab.environment[0].variables)) == tolist(["GUARDRAIL_ID", "GUARDRAIL_VERSION", "LAB_FLAG_PARAM", "TABLE_NAME"]) && aws_lambda_function.lab.environment[0].variables["TABLE_NAME"] == "t-lab" && aws_lambda_function.lab.environment[0].variables["LAB_FLAG_PARAM"] == "/mccorlabs/labs/should-this-be-ai/enabled"
+    error_message = "The lab Lambda must get exactly the four env vars handlers/lab.ts requires."
+  }
+
+  assert {
+    condition     = aws_lambda_function_url.lab.authorization_type == "AWS_IAM"
+    error_message = "The lab Function URL must require AWS_IAM so only CloudFront OAC can call it."
+  }
+
+  assert {
+    condition     = contains([for o in output.api_origins : o.path_pattern], "/api/lab/*")
+    error_message = "api_origins must route /api/lab/* to the lab Function URL."
+  }
+
+  assert {
+    condition     = contains(keys(output.function_arns), "lab")
+    error_message = "function_arns must carry the lab function for the CloudFront invoke permissions."
+  }
+}
+
+run "lab_function_unreserved" {
+  command = plan
+
+  variables {
+    lab_reserved_concurrency = -1
+  }
+
+  assert {
+    condition     = aws_lambda_function.lab.reserved_concurrent_executions == -1
+    error_message = "lab_reserved_concurrency = -1 must leave the lab Lambda unreserved."
+  }
+}
+
+run "lab_function_rejects_zero_concurrency" {
+  command = plan
+
+  variables {
+    lab_reserved_concurrency = 0
+  }
+
+  expect_failures = [var.lab_reserved_concurrency]
+}

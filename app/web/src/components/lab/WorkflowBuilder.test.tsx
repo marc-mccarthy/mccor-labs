@@ -14,7 +14,7 @@ import {
   verdictCopy,
 } from '@/content/lab/copy'
 import { MAX_STEPS } from '@/content/lab/limits'
-import { RULE_IDS, classifyStep, type RuleId } from '@/content/lab/rubric'
+import { RULE_IDS, VERDICTS, classifyStep, type RuleId } from '@/content/lab/rubric'
 import type { LaneState, RaceResult } from '@/lib/lab'
 import { WorkflowBuilder } from './WorkflowBuilder'
 
@@ -355,6 +355,72 @@ describe('WorkflowBuilder live lab', () => {
   it('leaves the live lab out unless the build flag is set', () => {
     render(<WorkflowBuilder snippets={snippets} />)
     expect(screen.queryByRole('heading', { name: labLive.panelHeading })).toBeNull()
+  })
+
+  it('passes the recorded argue step to the live lab', async () => {
+    mocks.env.labLive = true
+    mocks.postLab.mockResolvedValue({
+      status: 'recorded',
+      reason: 'cap',
+      recordedAt: '2026-10-09T10:00:00Z',
+      result: {
+        kind: 'argue',
+        modelLabel: 'Nova 2 Lite',
+        pricesAsOf: '2026-10-09',
+        text: 'A simple program would do this.',
+        ms: 1400,
+        inputTokens: 600,
+        outputTokens: 120,
+        guardrailUnits: 6,
+        costUsd: 0.0023,
+      },
+      runsLeft: 0,
+    })
+    render(
+      <WorkflowBuilder snippets={snippets} recordedArgueSummary="Sort support emails" />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Load Invoice Intake' }))
+    await userEvent.click(screen.getByRole('button', { name: labLive.argueButton }))
+    expect(
+      await screen.findByText(labLive.recordedArgueFor('Sort support emails')),
+    ).toBeInTheDocument()
+  })
+
+  it('passes the recorded argue verdict to the live lab', async () => {
+    mocks.env.labLive = true
+    mocks.postLab.mockResolvedValue({
+      status: 'recorded',
+      reason: 'cap',
+      recordedAt: '2026-10-09T10:00:00Z',
+      result: {
+        kind: 'argue',
+        modelLabel: 'Nova 2 Lite',
+        pricesAsOf: '2026-10-09',
+        text: 'A simple program would do this.',
+        ms: 1400,
+        inputTokens: 600,
+        outputTokens: 120,
+        guardrailUnits: 6,
+        costUsd: 0.0023,
+      },
+      runsLeft: 0,
+    })
+    const first = presets[0]?.steps[0]
+    if (first === undefined) throw new Error('no preset step')
+    const visitor = classifyStep(first.answers).verdict
+    const recordedVerdict = VERDICTS.find((verdict) => verdict !== visitor)
+    if (recordedVerdict === undefined) throw new Error('no other verdict')
+    render(<WorkflowBuilder snippets={snippets} recordedArgueVerdict={recordedVerdict} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Load Invoice Intake' }))
+    await userEvent.click(screen.getByRole('button', { name: labLive.argueButton }))
+    const panel = screen
+      .getByRole('heading', { name: labLive.panelHeading })
+      .closest('section')
+    if (panel === null) throw new Error('no panel')
+    expect(
+      await within(panel).findByText(verdictCopy[recordedVerdict].label),
+    ).toBeInTheDocument()
+    expect(within(panel).queryByText(verdictCopy[visitor].label)).toBeNull()
   })
 
   it('mounts the live lab after the summary with exactly one status region', () => {

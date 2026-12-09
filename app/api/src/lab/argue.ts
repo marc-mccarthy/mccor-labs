@@ -24,6 +24,7 @@ export async function argueModel(
   client: BedrockRuntimeClient,
   req: ArgueRequest,
   now: () => number,
+  abortSignal?: AbortSignal,
 ) {
   const prompt = buildArguePrompt(req)
   const started = now()
@@ -35,6 +36,7 @@ export async function argueModel(
       inferenceConfig: { maxTokens: ARGUE.maxOutputTokens },
       additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } },
     }),
+    { abortSignal },
   )
   const ms = now() - started
   const text = (out.output?.message?.content ?? [])

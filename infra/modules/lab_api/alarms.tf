@@ -2,6 +2,7 @@ locals {
   url_functions = {
     contact  = aws_lambda_function.contact.function_name
     feedback = aws_lambda_function.feedback.function_name
+    lab      = aws_lambda_function.lab.function_name
   }
 }
 

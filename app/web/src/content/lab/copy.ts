@@ -101,6 +101,7 @@ export const labLive = {
   announceRunning: (lane: string) => `${lane}: running`,
   announceDone: (lane: string) => `${lane}: result ready`,
   recordedHeading: 'A Recorded Race',
+  recordedArgueHeading: 'A Recorded Argument',
 } as const
 
 export const verdictCopy: Readonly<Record<Verdict, VerdictText>> = {

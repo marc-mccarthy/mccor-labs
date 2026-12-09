@@ -171,6 +171,55 @@ describe('LiveLabPanel', () => {
     ])
   })
 
+  it('names the recorded step when the argue lane falls back to the recorded run', async () => {
+    postLab.mockResolvedValue({
+      status: 'recorded',
+      reason: 'off',
+      recordedAt: '2026-10-09T10:00:00Z',
+      result: ARGUE,
+      runsLeft: null,
+    })
+    render(
+      <LiveLabPanel
+        steps={STEPS}
+        onAnnounce={vi.fn()}
+        recordedArgueSummary="Sort support emails"
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: labLive.argueButton }))
+    await waitFor(() => {
+      expect(screen.getByText(ARGUE.text)).toBeInTheDocument()
+    })
+    expect(
+      screen.getByText(labLive.recordedArgueFor('Sort support emails')),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the recorded verdict when the argue lane falls back to the recorded run', async () => {
+    postLab.mockResolvedValue({
+      status: 'recorded',
+      reason: 'cap',
+      recordedAt: '2026-10-09T10:00:00Z',
+      result: ARGUE,
+      runsLeft: null,
+    })
+    render(
+      <LiveLabPanel
+        steps={STEPS}
+        onAnnounce={vi.fn()}
+        recordedArgueSummary="Sort support emails"
+        recordedArgueVerdict="rules"
+      />,
+    )
+    expect(screen.getByText(verdictCopy['language-model'].label)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: labLive.argueButton }))
+    await waitFor(() => {
+      expect(screen.getByText(ARGUE.text)).toBeInTheDocument()
+    })
+    expect(screen.getByText(verdictCopy.rules.label)).toBeInTheDocument()
+    expect(screen.queryByText(verdictCopy['language-model'].label)).toBeNull()
+  })
+
   it('adds no second announcement for a server error', async () => {
     postLab.mockResolvedValue({ status: 'error', reason: 'server' })
     const onAnnounce = vi.fn()

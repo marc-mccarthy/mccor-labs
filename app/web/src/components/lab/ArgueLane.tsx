@@ -19,11 +19,61 @@ export interface ArgueLaneProps {
   readonly state: LaneState<ArgueResult>
   readonly onRun: () => void
   readonly recordedSummary?: string
+  readonly recordedVerdict?: Verdict
   readonly disabledReason?: string
 }
 
 const FIELD =
   'min-h-11 w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-text'
+
+type ShownState = Extract<
+  LaneState<ArgueResult>,
+  { status: 'running' | 'live' | 'recorded' }
+>
+
+export interface ArgueResultSectionProps {
+  readonly state: ShownState
+  readonly recordedSummary?: string
+}
+
+export function ArgueResultSection({ state, recordedSummary }: ArgueResultSectionProps) {
+  const headingId = useId()
+  return (
+    <section
+      aria-labelledby={headingId}
+      aria-busy={state.status === 'running'}
+      className="space-y-4"
+    >
+      <h3 id={headingId} className="font-display text-xl">
+        {labLive.argueHeading}
+      </h3>
+      {state.status === 'recorded' ? (
+        <>
+          <p className="text-sm text-muted">{recordedLabel(state)}</p>
+          {recordedSummary === undefined ? null : (
+            <p className="text-sm text-muted">
+              {labLive.recordedArgueFor(recordedSummary)}
+            </p>
+          )}
+        </>
+      ) : null}
+      {state.status === 'running' ? null : (
+        <>
+          <p className="font-mono text-sm text-muted">{labLive.argueAttribution}</p>
+          <p className="rounded-lg bg-elevated p-4 whitespace-pre-wrap">
+            {state.result.text}
+          </p>
+          <CostLine
+            costUsd={state.result.costUsd}
+            pricesAsOf={state.result.pricesAsOf}
+            runsLeft={state.runsLeft}
+            recorded={state.status === 'recorded'}
+          />
+        </>
+      )}
+    </section>
+  )
+}
 
 export function ArgueLane({
   summary,
@@ -32,14 +82,18 @@ export function ArgueLane({
   state,
   onRun,
   recordedSummary,
+  recordedVerdict,
   disabledReason,
 }: ArgueLaneProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const baseId = useId()
   const inputId = `${baseId}-summary`
   const noticeId = `${baseId}-notice`
-  const headingId = `${baseId}-heading`
   const running = state.status === 'running'
+  const shownVerdict =
+    state.status === 'recorded' && recordedVerdict !== undefined
+      ? recordedVerdict
+      : verdict
 
   function retry() {
     triggerRef.current?.focus()
@@ -77,9 +131,9 @@ export function ArgueLane({
       />
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted">{labLive.argueVerdictLabel}</span>
-        <Badge variant={verdict}>
-          <span aria-hidden="true" className={VERDICT_STYLE[verdict].marker} />
-          {verdictCopy[verdict].label}
+        <Badge variant={shownVerdict}>
+          <span aria-hidden="true" className={VERDICT_STYLE[shownVerdict].marker} />
+          {verdictCopy[shownVerdict].label}
         </Badge>
       </p>
       {state.status === 'blocked' ? <LaneBlocked /> : null}
@@ -93,35 +147,7 @@ export function ArgueLane({
       {state.status === 'running' ||
       state.status === 'live' ||
       state.status === 'recorded' ? (
-        <section aria-labelledby={headingId} aria-busy={running} className="space-y-4">
-          <h3 id={headingId} className="font-display text-xl">
-            {labLive.argueHeading}
-          </h3>
-          {state.status === 'recorded' ? (
-            <>
-              <p className="text-sm text-muted">{recordedLabel(state)}</p>
-              {recordedSummary === undefined ? null : (
-                <p className="text-sm text-muted">
-                  {labLive.recordedArgueFor(recordedSummary)}
-                </p>
-              )}
-            </>
-          ) : null}
-          {state.status === 'live' || state.status === 'recorded' ? (
-            <>
-              <p className="font-mono text-sm text-muted">{labLive.argueAttribution}</p>
-              <p className="rounded-lg bg-elevated p-4 whitespace-pre-wrap">
-                {state.result.text}
-              </p>
-              <CostLine
-                costUsd={state.result.costUsd}
-                pricesAsOf={state.result.pricesAsOf}
-                runsLeft={state.runsLeft}
-                recorded={state.status === 'recorded'}
-              />
-            </>
-          ) : null}
-        </section>
+        <ArgueResultSection state={state} recordedSummary={recordedSummary} />
       ) : null}
     </Card>
   )

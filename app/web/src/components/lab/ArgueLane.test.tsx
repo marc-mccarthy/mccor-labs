@@ -40,6 +40,7 @@ interface Overrides {
   onRun?: () => void
   onSummaryChange?: (value: string) => void
   recordedSummary?: string
+  recordedVerdict?: Verdict
   disabledReason?: string
 }
 
@@ -108,6 +109,25 @@ describe('ArgueLane', () => {
     expect(screen.getByText(labLive.recordedCap(RECORDED_TIME))).toBeInTheDocument()
     expect(screen.getByText(labLive.recordedArgueFor('Sort mail'))).toBeInTheDocument()
     expect(screen.getByText(labLive.recordedCost, { exact: false })).toBeInTheDocument()
+  })
+
+  it.each(['cap', 'off', 'preview'] as const)(
+    'shows the recorded verdict, not the visitor verdict, on a %s recording',
+    (reason) => {
+      setup({
+        verdict: 'language-model',
+        state: recorded(reason),
+        recordedVerdict: 'rules',
+      })
+      expect(screen.getByText(verdictCopy.rules.label)).toBeInTheDocument()
+      expect(screen.queryByText(verdictCopy['language-model'].label)).toBeNull()
+    },
+  )
+
+  it('shows the visitor verdict on a live run even with a recorded verdict', () => {
+    setup({ verdict: 'language-model', state: LIVE, recordedVerdict: 'rules' })
+    expect(screen.getByText(verdictCopy['language-model'].label)).toBeInTheDocument()
+    expect(screen.queryByText(verdictCopy.rules.label)).toBeNull()
   })
 
   it('shows the off label and the preview label', () => {

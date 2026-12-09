@@ -57,6 +57,17 @@ variable "lab_profile_regions" {
   default     = ["us-east-1", "us-east-2", "us-west-2"]
 }
 
+variable "lab_reserved_concurrency" {
+  description = "Concurrent executions reserved for the lab Lambda, or -1 for no reservation"
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.lab_reserved_concurrency == -1 || (var.lab_reserved_concurrency >= 1 && floor(var.lab_reserved_concurrency) == var.lab_reserved_concurrency)
+    error_message = "lab_reserved_concurrency must be -1 or a whole number of at least 1."
+  }
+}
+
 variable "alert_email" {
   description = "Address the spend brake notifies when it fires"
   type        = string

@@ -29,6 +29,8 @@ export interface LiveLabStep {
 export interface LiveLabPanelProps {
   readonly steps: readonly LiveLabStep[]
   readonly onAnnounce: (text: string) => void
+  readonly recordedArgueSummary?: string
+  readonly recordedArgueVerdict?: Verdict
 }
 
 interface RaceBlockProps {
@@ -42,6 +44,8 @@ interface RaceBlockProps {
 interface ArgueBlockProps {
   readonly stepName: string
   readonly verdict: Verdict
+  readonly recordedSummary?: string
+  readonly recordedVerdict?: Verdict
   readonly onAnnounce: (text: string) => void
   readonly onRunningChange: (running: boolean) => void
 }
@@ -106,7 +110,14 @@ function RaceBlock({
   )
 }
 
-function ArgueBlock({ stepName, verdict, onAnnounce, onRunningChange }: ArgueBlockProps) {
+function ArgueBlock({
+  stepName,
+  verdict,
+  recordedSummary,
+  recordedVerdict,
+  onAnnounce,
+  onRunningChange,
+}: ArgueBlockProps) {
   const [typed, setTyped] = useState<string | null>(null)
   const summary = typed ?? stepName
   const { state, start } = useLabRun(
@@ -123,6 +134,8 @@ function ArgueBlock({ stepName, verdict, onAnnounce, onRunningChange }: ArgueBlo
       onSummaryChange={setTyped}
       verdict={verdict}
       state={state}
+      recordedSummary={recordedSummary}
+      recordedVerdict={recordedVerdict}
       disabledReason={summary.trim() === '' ? labLive.argueDisabledNoName : undefined}
       onRun={() => {
         start({ stepSummary: summary.trim(), verdict })
@@ -131,7 +144,12 @@ function ArgueBlock({ stepName, verdict, onAnnounce, onRunningChange }: ArgueBlo
   )
 }
 
-export function LiveLabPanel({ steps, onAnnounce }: LiveLabPanelProps) {
+export function LiveLabPanel({
+  steps,
+  onAnnounce,
+  recordedArgueSummary,
+  recordedArgueVerdict,
+}: LiveLabPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [examples, setExamples] = useState<RaceExample[]>(emptyExamples)
   const [raceRunning, setRaceRunning] = useState(false)
@@ -188,6 +206,8 @@ export function LiveLabPanel({ steps, onAnnounce }: LiveLabPanelProps) {
             key={`argue-${step.id}-${step.verdict}`}
             stepName={step.name}
             verdict={step.verdict}
+            recordedSummary={recordedArgueSummary}
+            recordedVerdict={recordedArgueVerdict}
             onAnnounce={onAnnounce}
             onRunningChange={setArgueRunning}
           />

@@ -18,7 +18,10 @@ export interface TakeUnitResult {
   remaining: number
 }
 
-export async function takeUnit(params: TakeUnitParams): Promise<TakeUnitResult> {
+export async function takeUnit(
+  params: TakeUnitParams,
+  abortSignal?: AbortSignal,
+): Promise<TakeUnitResult> {
   const { client, table, key, cap, ttlDays, now } = params
   const expiresAt = Math.floor(now.getTime() / 1000) + ttlDays * DAY_SECONDS
   try {
@@ -33,6 +36,7 @@ export async function takeUnit(params: TakeUnitParams): Promise<TakeUnitResult> 
         ExpressionAttributeValues: { ':one': 1, ':cap': cap, ':expiresAt': expiresAt },
         ReturnValues: 'UPDATED_NEW',
       }),
+      { abortSignal },
     )
     const used = Number(result.Attributes?.used ?? 0)
     return { ok: true, used, remaining: Math.max(cap - used, 0) }

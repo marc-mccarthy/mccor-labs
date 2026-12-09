@@ -1,6 +1,6 @@
 # Open work
 
-Created: 2026-10-17. Last update: 2026-12-08.
+Created: 2026-10-17. Last update: 2026-12-09.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -112,15 +112,14 @@ models is not allowed for this account`. A Nova 2 Lite `Converse` call answered 
 eval run 48239882882 passed through the `mccorlabs-github-evals` role on 2026-12-09. AWS granted
 default quotas only; ask on the case for more if the lab hits them.
 
-Design and tasks are in "Live lab design" and "Live lab plan" below. Not built: T12 replay loader,
-T13–T14 `handlers/lab.ts`, T15 `lab.zip`, T18 lab Lambda, Function URL, `/api/lab/*` route, reserved
-concurrency and drift test, T20 recorded-trace exports, T28 `RecordedRace`, T32 live e2e and CI flag.
-Waiting on the owner: P2-T1 pre-flight, T11 traces, T31 privacy approval, T34 cost gate,
-T35 go-live.
+Design and tasks are in "Live lab design" and "Live lab plan" below. All agent tasks are built.
+Waiting on the owner: T31 privacy approval, T34 cost gate, T35 go-live. Added beyond the plan on
+the owner's call (2026-12-09): `RecordedArgue.tsx` shows the recorded argue run next to
+`RecordedRace`, and `alarms.tf` alarms the lab Function URL on 5xx like contact and feedback (a 503
+"busy" reply counts too).
 
 ## Owner only
 
-- Run P2-T1 and P2-T11.
 - A reply test to an outside address (P0-T21; SES production access is on as of 2026-11-10); a live form send (P0-T25).
 - Fill the 6 `TODO(owner)` in `app/web/src/content/legal.ts` (6 privacy date, 21 PO box, 277 terms
   date, 284 attorney review, 329 liability wording, 338 governing law); counsel review.
@@ -435,10 +434,9 @@ The theme has no semantic status tokens and no hue clearly apart from the warm b
 
 **Status 2026-10-18 (audited against main):**
 
-- Bedrock works as of 2026-12-08 (see "M4 Live lab"). P2-T1, T11, T34 and T35 are owner steps.
-- Done (17): T2 `app/api/src/config.ts`; T3 `lab/types.ts`, `lab/validate.ts`; T4 `lab/killFlag.ts`, `lab/logEvent.ts`; T5 `lab/cost.ts`, `scripts/worst-case.ts`; T6 `lab/guardrail.ts`; T7 `lab/argue.ts`; T10 `scripts/record-trace.ts`; T16 `infra/modules/lab_api/guardrail.tf`; T17 `lab_iam.tf`; T19 `brake.tf`; T23 `CostLine.tsx`; T24 `useLabRun.ts`; T25 `RaceLane.tsx`, `LaneParts.tsx`; T26 `RaceInputs.tsx`; T27 `ArgueLane.tsx`; T29 `LiveLabPanel.tsx` + `env.labLive` (`app/web/src/lib/env.ts:59`); T30 privacy text in `legal.ts`. Paths under `app/api/src/` and `app/web/src/components/lab/` unless shown.
+- Bedrock works as of 2026-12-08 (see "M4 Live lab"). T34 and T35 are owner steps.
+- Done (28): T32 `app/web/tests/e2e/lab-live.spec.ts`, which skips unless `NEXT_PUBLIC_LAB_LIVE=1`; the CI e2e job tests the flag-off build, then rebuilds with the flag and runs only that spec; T33 checks run on 2026-12-09, scoped to the changed files; T18 `infra/modules/lab_api/lab.tf` and `app/api/src/infraDrift.test.ts` (the module default stays 2; the root passes `lab_reserved_concurrency = -1`); T20 trace exports in `app/web/src/lib/labTraces.ts`, imported only by server components so the traces stay out of client bundles; T28 `RecordedRace.tsx`, mounted after `WorkflowBuilder` on the lab page; T1 pre-flight on 2026-12-09 (the US profile routes to us-east-1, us-east-2 and us-west-2; account Lambda concurrency is 10, so T18 sets `lab_reserved_concurrency = -1` per the Ruling); T11 traces in `app/web/src/content/lab/traces/`; T12 `lab/replay.ts`; T13–T14 `handlers/lab.ts` (routes on the Function URL `rawPath`; an AccessDenied from the counter is a 500, only one from Bedrock is the brake); T15 needed no change, `build.mjs` already bundles every handler into `dist/lab.zip`; T2 `app/api/src/config.ts`; T3 `lab/types.ts`, `lab/validate.ts`; T4 `lab/killFlag.ts`, `lab/logEvent.ts`; T5 `lab/cost.ts`, `scripts/worst-case.ts`; T6 `lab/guardrail.ts`; T7 `lab/argue.ts`; T10 `scripts/record-trace.ts`; T16 `infra/modules/lab_api/guardrail.tf`; T17 `lab_iam.tf`; T19 `brake.tf`; T23 `CostLine.tsx`; T24 `useLabRun.ts`; T25 `RaceLane.tsx`, `LaneParts.tsx`; T26 `RaceInputs.tsx`; T27 `ArgueLane.tsx`; T29 `LiveLabPanel.tsx` + `env.labLive` (`app/web/src/lib/env.ts:69`); T30 privacy text in `legal.ts`. Paths under `app/api/src/` and `app/web/src/components/lab/` unless shown.
 - Done differently from this plan's text (code wins): T8 `lab/race.ts` (labels in the user message, `temperature: 0`), T9 `lab/score.ts` (Jaccard scoring), T21 `lib/labCost.ts` (rounds up, guardrail share), T22 `content/lab/copy.ts` `labLive` (Title Case).
-- Not built: T12 replay loader, T13–T14 `handlers/lab.ts`, T15 `lab.zip`, T18 lab Lambda + Function URL + `/api/lab/*` in `lab_api/outputs.tf` `api_origins` + reserved concurrency + `infraDrift.test.ts`, T20 `recordedRaceTrace`/`recordedArgueTrace`, T28 `RecordedRace`, T32 `lab-live.spec.ts` + CI flag, T33 full verification.
 
 **Where the shipped phases live (read these instead of the deleted plans):**
 
@@ -512,7 +510,7 @@ Design rulings for this phase:
 - Ruling: monthly projection uses runs per month of 30 for daily, 52/12 for weekly and 1 for monthly or less, times model cost per example (run cost divided by example count). No frequency gives no projection line (cost if wrong: a rough number labelled "about").
 - Ruling: the spend brake is its own account-wide cost budget `${name}-lab-brake` in `lab_api` with limit `var.brake_usd` (default 22) and the action at 100 percent ACTUAL. It does not reuse the bootstrap budget, which lives in another stack and can be disabled (`infra/bootstrap/variables.tf:22`) (cost if wrong: a second budget, whose charge for an action-enabled budget is UNVERIFIED).
 - Ruling: the brake lists its roles in one `local.brake_roles` map of `{ name, arn }`, starting with `lab`. Phase 3 adds its `feedback`, `digest` and eval OIDC roles to that map (built: `infra/modules/lab_api/brake.tf`), so no second budget action is needed (cost if wrong: a role missing from the map keeps spending after the brake fires).
-- Ruling: the Lambda has 512 MB, 15 s timeout, and the Bedrock client uses `maxAttempts: 2` with an 8 s request timeout, under the 20 s browser timeout (cost if wrong: a slow model run shows the timeout error state).
+- Ruling: the Lambda has 512 MB, 15 s timeout, and the Bedrock client uses `maxAttempts: 2` with an 8 s request timeout, under the 20 s browser timeout. One request makes an SSM read, a DynamoDB update and three Bedrock calls, so `LAB_DEADLINE_MS = 12_000` (`config.ts`) starts when the request arrives and aborts all of them through one `AbortSignal`, returning 503 `busy` before the Lambda timeout. `ThrottlingException`, `AbortError`, `TimeoutError`, `ServiceUnavailableException` and `ModelNotReadyException` all return 503 `busy`; other errors return 500. The 8 s `requestTimeout` only logs a warning, because `throwOnRequestTimeout` is not set (`@smithy/node-http-handler`), so the deadline is the real limit (code review, 2026-12-09) (cost if wrong: a slow model run shows the busy state and spends the day's unit).
 - Ruling: CloudWatch log group `/aws/lambda/${name}-lab` with 3-day retention, created by Terraform before the function, matching phase 0's `contact` pattern (default log group name, `depends_on`, no `logging_config`) (cost if wrong: none).
 - Ruling: runtime `nodejs24.x`, following the phase 0 Ruling that supersedes the spec's Node 22 (cost if wrong: one string).
 - Ruling: the lab role's counter statement is `dynamodb:UpdateItem` on the table with `dynamodb:LeadingKeys` limited to `lab-race#*` and `lab-argue#*`, mirroring phase 0's `contact#*` condition (cost if wrong: AccessDenied on the first run, caught by P2-T35 smoke).
@@ -1415,7 +1413,7 @@ git commit -m "feat(api): add race scoring and leave-one-out simple program lane
 - [ ] **Step 3: verify without AWS**
 
 ```bash
-pnpm -F api exec esbuild scripts/record-trace.ts --bundle --platform=node --format=esm --outfile=.record-trace.mjs --log-level=warning
+pnpm -F api exec esbuild scripts/record-trace.ts --bundle --platform=node --format=esm "--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);" --outfile=.record-trace.mjs --log-level=warning
 pnpm -F api exec tsc --noEmit
 pnpm -F api lint
 pnpm format:check
@@ -1440,7 +1438,7 @@ git commit -m "feat(api): add owner-run script that records race and argue trace
 - [ ] **Step 1: run** (admin keys from `app.env`, one real call each; cost under 0.01 USD)
 
 ```bash
-pnpm -F api exec esbuild scripts/record-trace.ts --bundle --platform=node --format=esm --outfile=.record-trace.mjs --log-level=warning
+pnpm -F api exec esbuild scripts/record-trace.ts --bundle --platform=node --format=esm "--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);" --outfile=.record-trace.mjs --log-level=warning
 op run --env-file=app.env -- env -u AWS_PROFILE node app/api/.record-trace.mjs
 rm app/api/.record-trace.mjs
 ```

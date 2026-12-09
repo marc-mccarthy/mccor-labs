@@ -47,6 +47,13 @@ describe('takeUnit', () => {
     expect(await takeUnit(params)).toEqual({ ok: false, used: 50, remaining: 0 })
   })
 
+  it('passes the abort signal to the update', async () => {
+    ddb.on(UpdateCommand).resolves({ Attributes: { used: 1 } })
+    const signal = new AbortController().signal
+    await takeUnit(params, signal)
+    expect((ddb.calls()[0]?.args as unknown[])[1]).toEqual({ abortSignal: signal })
+  })
+
   it('rethrows any other failure', async () => {
     ddb.on(UpdateCommand).rejects(new Error('throttled'))
     await expect(takeUnit(params)).rejects.toThrow('throttled')

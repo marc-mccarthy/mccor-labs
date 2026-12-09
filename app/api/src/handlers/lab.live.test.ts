@@ -6,15 +6,17 @@ import {
   ThrottlingException,
 } from '@aws-sdk/client-bedrock-runtime'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm'
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { mockClient } from 'aws-sdk-client-mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LAB_DEADLINE_MS, MODEL_LABEL, PRICES_AS_OF } from '../config'
 import { runCostUsd } from '../lab/cost'
+import { createKillFlag } from '../lab/killFlag'
 import { recordedRace } from '../lab/replay'
 import { programAnswers, scoreAnswers } from '../lab/score'
-import { createLabHandler, type LabEvent } from './lab'
+import { createLabHandler, type LabDeps, type LabEvent } from './lab'
 
 vi.hoisted(() => {
   process.env.TABLE_NAME = 'mccorlabs-lab'
@@ -25,6 +27,7 @@ vi.hoisted(() => {
 
 const ddb = mockClient(DynamoDBDocumentClient)
 const bedrock = mockClient(BedrockRuntimeClient)
+const ssm = mockClient(SSMClient)
 
 const examples = [
   { input: 'Card charged twice', expected: 'billing' },
@@ -48,12 +51,12 @@ function event(path: string, body: string): LabEvent {
   }
 }
 
-function setup() {
+function setup(isLive: LabDeps['isLive'] = () => Promise.resolve(true)) {
   let tick = 0
   return createLabHandler({
     bedrock: new BedrockRuntimeClient({ region: 'us-east-1' }),
     ddb: DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' })),
-    isLive: () => Promise.resolve(true),
+    isLive,
     table: 'mccorlabs-lab',
     guardrail: { id: 'g-1', version: '7' },
     now: () => new Date('2026-10-09T12:00:00Z'),
@@ -113,12 +116,14 @@ function guardrailInputs() {
   return bedrock.commandCalls(ApplyGuardrailCommand).map((call) => call.args[0].input)
 }
 
-function sendSignals(): unknown[] {
-  return bedrock
+interface Recorder {
+  calls: () => { args: unknown[] }[]
+}
+
+function sendSignals(client: Recorder = bedrock): unknown[] {
+  return client
     .calls()
-    .map(
-      (call) => (call.args as unknown[])[1] as { abortSignal?: AbortSignal } | undefined,
-    )
+    .map((call) => call.args[1] as { abortSignal?: AbortSignal } | undefined)
     .map((options) => options?.abortSignal)
 }
 
@@ -128,8 +133,8 @@ function abortError(): Error {
   return error
 }
 
-function hangUntilAborted(reached: () => void) {
-  const [signal] = sendSignals().slice(-1) as AbortSignal[]
+function hangUntilAborted(reached: () => void, client: Recorder = bedrock) {
+  const [signal] = sendSignals(client).slice(-1) as AbortSignal[]
   reached()
   return new Promise((_, reject) => {
     signal?.addEventListener('abort', () => {
@@ -141,6 +146,7 @@ function hangUntilAborted(reached: () => void) {
 beforeEach(() => {
   ddb.reset()
   bedrock.reset()
+  ssm.reset()
   ddb.on(UpdateCommand).resolves({ Attributes: { used: 3 } })
   written = []
   vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -434,4 +440,74 @@ describe('lab handler live deadline', () => {
       ])
     },
   )
+
+  it.each([
+    ['the kill-flag read', ssm, () => ssm.on(GetParameterCommand), 0],
+    ['the daily counter', ddb, () => ddb.on(UpdateCommand), 1],
+  ] as const)(
+    'returns 503 busy when %s hangs past LAB_DEADLINE_MS',
+    async (_, client, on, counterCalls) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      ssm.on(GetParameterCommand).resolves({ Parameter: { Value: 'true' } })
+      const stalled = new Promise<void>((resolve) => {
+        on().callsFake(() => hangUntilAborted(resolve, client))
+      })
+      const isLive = createKillFlag({
+        client: new SSMClient({}),
+        name: 'flag',
+        now: () => 0,
+      })
+
+      const pending = setup(isLive)(event('/api/lab/race', raceBody))
+      await stalled
+      const [signal] = sendSignals(client).slice(-1) as AbortSignal[]
+      await vi.advanceTimersByTimeAsync(LAB_DEADLINE_MS - 1)
+      expect(signal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      const result = await pending
+
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal?.aborted).toBe(true)
+      expect(result.statusCode).toBe(503)
+      expect(body(result)).toEqual({ reason: 'busy' })
+      expect(written).toHaveLength(1)
+      expect(logLines()).toEqual([
+        expect.objectContaining({ route: 'race', outcome: 'busy', error: 'AbortError' }),
+      ])
+      expect(bedrock.calls()).toHaveLength(0)
+      expect(ddb.calls()).toHaveLength(counterCalls)
+    },
+  )
+
+  it('counts LAB_DEADLINE_MS from request start, including a slow counter', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const counterMs = 5_000
+    ddb.on(UpdateCommand).callsFake(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve({ Attributes: { used: 3 } })
+          }, counterMs)
+        }),
+    )
+    const stalled = new Promise<void>((resolve) => {
+      stallModel(() => hangUntilAborted(resolve))
+    })
+
+    const pending = setup()(event('/api/lab/race', raceBody))
+    await vi.advanceTimersByTimeAsync(counterMs)
+    await stalled
+    const [signal] = sendSignals().slice(-1) as AbortSignal[]
+    await vi.advanceTimersByTimeAsync(LAB_DEADLINE_MS - counterMs - 1)
+    expect(signal?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    const result = await pending
+
+    expect(signal?.aborted).toBe(true)
+    expect(result.statusCode).toBe(503)
+    expect(body(result)).toEqual({ reason: 'busy' })
+    expect(logLines()).toEqual([
+      expect.objectContaining({ route: 'race', outcome: 'busy', error: 'AbortError' }),
+    ])
+  })
 })

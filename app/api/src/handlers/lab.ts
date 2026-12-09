@@ -41,7 +41,7 @@ import {
 export interface LabDeps {
   bedrock: BedrockRuntimeClient
   ddb: DynamoDBDocumentClient
-  isLive: () => Promise<boolean>
+  isLive: (abortSignal?: AbortSignal) => Promise<boolean>
   table: string
   guardrail: { id: string; version: string }
   now: () => Date
@@ -100,11 +100,19 @@ function serverError(error: unknown): Reply {
   }
 }
 
+function busy(name: string): Reply {
+  return { ...reply('busy', 503, { reason: 'busy' }), log: { error: name } }
+}
+
+function gateError(error: unknown): Reply {
+  const name = errorName(error)
+  return name === 'AbortError' ? busy(name) : serverError(error)
+}
+
 function mapError(error: unknown, recorded: Recorded): Reply {
   const name = errorName(error)
   if (name === 'AccessDeniedException') return reply('brake', 200, recorded('off', null))
-  if (name === 'ThrottlingException' || name === 'AbortError')
-    return { ...reply('busy', 503, { reason: 'busy' }), log: { error: name } }
+  if (name === 'ThrottlingException' || name === 'AbortError') return busy(name)
   return serverError(error)
 }
 
@@ -227,38 +235,46 @@ export function createLabHandler(deps: LabDeps) {
     run: runArgue,
   }
 
-  function takeDailyUnit(kind: Kind, cap: number) {
+  function takeDailyUnit(kind: Kind, cap: number, signal: AbortSignal) {
     const now = deps.now()
-    return takeUnit({
-      client: deps.ddb,
-      table: deps.table,
-      key: `lab-${kind}#${now.toISOString().slice(0, 10)}`,
-      cap,
-      ttlDays: CAPS.counterTtlDays,
-      now,
-    })
+    return takeUnit(
+      {
+        client: deps.ddb,
+        table: deps.table,
+        key: `lab-${kind}#${now.toISOString().slice(0, 10)}`,
+        cap,
+        ttlDays: CAPS.counterTtlDays,
+        now,
+      },
+      signal,
+    )
   }
 
-  async function runWithDeadline<Q>(lane: Lane<Q>, req: Q, runsLeft: number) {
+  async function withDeadline(work: (signal: AbortSignal) => Promise<Reply>) {
     const controller = new AbortController()
     const timer = setTimeout(() => {
       controller.abort()
     }, LAB_DEADLINE_MS)
     try {
-      return await lane.run(req, runsLeft, controller.signal)
+      return await work(controller.signal)
     } finally {
       clearTimeout(timer)
     }
   }
 
-  async function gate<Q>(kind: Kind, lane: Lane<Q>, event: LabEvent): Promise<Reply> {
-    if (!(await deps.isLive())) return reply('off', 200, lane.recorded('off', null))
+  async function gate<Q>(
+    kind: Kind,
+    lane: Lane<Q>,
+    event: LabEvent,
+    signal: AbortSignal,
+  ): Promise<Reply> {
+    if (!(await deps.isLive(signal))) return reply('off', 200, lane.recorded('off', null))
     const req = lane.validate(parseJsonBody<unknown>(event, MAX_BODY_BYTES))
     if (req === null) return reply('invalid', 400, { reason: 'validation' })
-    const unit = await takeDailyUnit(kind, lane.cap)
+    const unit = await takeDailyUnit(kind, lane.cap, signal)
     if (!unit.ok) return reply('cap', 200, lane.recorded('cap', 0))
     try {
-      return await runWithDeadline(lane, req, unit.remaining)
+      return await lane.run(req, unit.remaining, signal)
     } catch (error) {
       return mapError(error, lane.recorded)
     }
@@ -269,11 +285,13 @@ export function createLabHandler(deps: LabDeps) {
       return reply('method', 405, { reason: 'method' })
     if (kind === null) return reply('not_found', 404, { reason: 'not_found' })
     try {
-      return kind === 'race'
-        ? await gate(kind, race, event)
-        : await gate(kind, argue, event)
+      return await withDeadline((signal) =>
+        kind === 'race'
+          ? gate(kind, race, event, signal)
+          : gate(kind, argue, event, signal),
+      )
     } catch (error) {
-      return serverError(error)
+      return gateError(error)
     }
   }
 

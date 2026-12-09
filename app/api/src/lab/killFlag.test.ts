@@ -75,4 +75,25 @@ describe('createKillFlag', () => {
     expect(await isLive()).toBe(false)
     expect(ssm.commandCalls(GetParameterCommand)).toHaveLength(1)
   })
+
+  it('passes the abort signal to the SSM call', async () => {
+    ssm.on(GetParameterCommand).resolves({ Parameter: { Value: 'true' } })
+    const signal = new AbortController().signal
+    await flag()(signal)
+    expect((ssm.calls()[0]?.args as unknown[])[1]).toEqual({ abortSignal: signal })
+  })
+
+  it('rethrows an abort without logging or caching it', async () => {
+    const error = Object.assign(new Error('Request aborted'), { name: 'AbortError' })
+    ssm
+      .on(GetParameterCommand)
+      .rejectsOnce(error)
+      .resolves({ Parameter: { Value: 'true' } })
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+    const isLive = flag()
+    await expect(isLive()).rejects.toThrow('Request aborted')
+    expect(write).not.toHaveBeenCalled()
+    expect(await isLive()).toBe(true)
+    expect(ssm.commandCalls(GetParameterCommand)).toHaveLength(2)
+  })
 })

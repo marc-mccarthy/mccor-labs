@@ -138,8 +138,8 @@ run "url_5xx_alarms" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_cloudwatch_metric_alarm.url_5xx)) == toset(["contact", "feedback"])
-    error_message = "Url5xxCount alarms must cover exactly the contact and feedback functions."
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.url_5xx)) == toset(["contact", "feedback", "lab"])
+    error_message = "Url5xxCount alarms must cover exactly the contact, feedback and lab functions."
   }
 
   assert {
@@ -161,7 +161,12 @@ run "url_5xx_alarms" {
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.url_5xx["contact"].alarm_name == "t-contact-url-5xx" && aws_cloudwatch_metric_alarm.url_5xx["feedback"].alarm_name == "t-lab-feedback-url-5xx"
+    condition     = aws_cloudwatch_metric_alarm.url_5xx["lab"].dimensions == tomap({ FunctionName = "t-lab" })
+    error_message = "The lab Url5xxCount alarm must watch only the t-lab function."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.url_5xx["contact"].alarm_name == "t-contact-url-5xx" && aws_cloudwatch_metric_alarm.url_5xx["feedback"].alarm_name == "t-lab-feedback-url-5xx" && aws_cloudwatch_metric_alarm.url_5xx["lab"].alarm_name == "t-lab-url-5xx"
     error_message = "Url5xxCount alarms must be named <function name>-url-5xx."
   }
 }

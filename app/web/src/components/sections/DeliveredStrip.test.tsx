@@ -29,25 +29,30 @@ describe('DeliveredStrip', () => {
     }
   })
 
-  it('renders an h2 label above the proof points', () => {
+  it('renders a Delivered h2 and a separate Now Building h2', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
-    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
+    const headings = screen.getAllByRole('heading', { level: 2 })
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      ui.deliveredHeading,
+      ui.nowBuilding,
+    ])
   })
 
-  it('keeps the label as a plain mono h2 without the section heading rule', () => {
+  it('keeps both group labels as plain mono h2s without the section heading rule', () => {
     mockMatchMedia(true)
     render(<DeliveredStrip />)
-    const heading = screen.getByRole('heading', { level: 2 })
-    expect(heading).toHaveClass(
-      'font-mono',
-      'text-sm',
-      'tracking-wider',
-      'text-muted',
-      'uppercase',
-    )
-    expect(heading).not.toHaveClass('text-display-sm')
-    expect(heading.parentElement).not.toHaveClass('border-b')
+    for (const heading of screen.getAllByRole('heading', { level: 2 })) {
+      expect(heading).toHaveClass(
+        'font-mono',
+        'text-sm',
+        'tracking-wider',
+        'text-muted',
+        'uppercase',
+      )
+      expect(heading).not.toHaveClass('text-display-sm')
+      expect(heading.parentElement).not.toHaveClass('border-b')
+    }
   })
 
   it('sets the proof points in the mono face', () => {
@@ -85,12 +90,19 @@ describe('DeliveredStrip', () => {
     }
   })
 
-  it('labels the in-progress point as now building, readable by assistive tech', () => {
+  it('places in-progress points after the Now Building heading, unnumbered', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
-    const label = screen.getByText(ui.nowBuilding)
-    expect(label).toHaveClass('font-mono', 'text-accent')
-    expect(label).not.toHaveAttribute('aria-hidden')
+    const nowBuilding = screen.getByRole('heading', { level: 2, name: ui.nowBuilding })
+    const delivered = proof.filter((point) => !point.building)
+    for (const point of proof.filter((p) => p.building)) {
+      const title = screen.getByRole('heading', { level: 3, name: point.title })
+      expect(
+        nowBuilding.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(title.parentElement?.textContent).not.toMatch(/^\d{2}/)
+    }
+    expect(screen.queryByText(String(delivered.length + 1).padStart(2, '0'))).toBeNull()
   })
 
   it('lifts the claims to text-xl text-text', () => {

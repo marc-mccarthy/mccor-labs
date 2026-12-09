@@ -9,27 +9,27 @@ export const proof: readonly ProofPoint[] = [
   {
     title: 'Fantasy sports decisions',
     detail:
-      'An MCP server that gives AI assistants lineup, waiver and trade advice for fantasy leagues, scored with each league’s own rules across every sport the app covers.',
+      'Lineup, waiver and trade advice for fantasy leagues in 13 sports, scored with each league’s own rules. Points match the app’s official scoring, lineups are checked for the best possible pick, and it works in Claude, ChatGPT and Cursor.',
   },
   {
     title: 'A Medicare agency’s CRM, run from chat',
     detail:
-      'The agency’s team looks up and updates client records by asking an AI assistant. A person approves every change before it is written.',
+      'More than 1,100 CRM actions, from contacts and policies to prescriptions and appointment forms, run by asking an AI assistant. Every change is previewed, approved by a person and read back to confirm it saved.',
   },
   {
     title: 'A family co-parenting app',
     detail:
-      'An MCP server that connects an AI assistant to a co-parenting app on web and phone, covering messages, calendars and expenses. Every area stays off until the parent turns it on.',
+      'Messages, calendars, parenting schedules, expenses and journals, reachable from an AI assistant through about 100 tools. Each area stays off until the parent turns it on, and every message or change waits for their go-ahead.',
   },
   {
     title: 'A website for a Medicare agency',
     detail:
-      'A fast, accessible site with a lead form that records each visitor’s consent exactly as it was shown.',
+      'A fast, accessible site for a Minnesota Medicare agency, with articles, events and online booking built in. Its lead form stores each visitor’s consent word for word, and every lead is saved before it is sent on.',
   },
   {
     title: 'Twinkle Cities',
     detail:
-      'A web and phone app that helps families find the best holiday lights near them, with routes to see them all.',
+      'A web and phone app for families who want to see the season’s best holiday lights. It finds the brightest displays near you and plans a route to see them all, so the night goes to looking, not searching.',
     building: true,
   },
 ] as const

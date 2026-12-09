@@ -28,8 +28,9 @@ it can be maintained in one place.
 McCor Labs LLC is a four-person development firm in the Twin Cities. We build
 websites and applications for clients, integrate AI into products where it
 genuinely helps, consult for other development teams, and teach. Our work has
-included MCP servers in production for a Medicare company and LLM-driven
-analytics over large databases for a major Twin Cities sports franchise.
+included MCP servers in production for a fantasy sports app, a Medicare
+agency's CRM, a family co-parenting app and MNdex, a Minnesota public-records
+service.
 
 We are small on purpose. There is no layer of process between an engineer and
 the client, which means you will understand why you are building something, and
@@ -114,9 +115,9 @@ first call rather than after three interviews.
 ### The role
 
 Build AI features into client products for clients who need them to be correct,
-not just impressive. We have shipped MCP servers in production for a Medicare
-company and LLM-driven analytics over large databases for a sports franchise, so
-this is not an exploratory role — it is delivery.
+not just impressive. We have shipped MCP servers in production for a fantasy
+sports app, a Medicare agency's CRM, a family co-parenting app and MNdex, so this
+is not an exploratory role — it is delivery.
 
 The failure mode in this field is always the same: a demo that wins the room,
 followed by no way to tell whether the output is right. The most valuable thing
@@ -258,9 +259,10 @@ Depends entirely on what you propose.
 - Every posting now says the role opens when a project funds it. If a real range
   ever exists for one role, state it on that role only and leave the others
   honest rather than making them all vague again.
-- The claims about delivered work — MCP servers for a Medicare company, LLM
-  analytics for a Twin Cities sports franchise — appear in postings 1's
-  boilerplate and posting 2's role description. Both are owner-supplied and
-  true. Do not extend them, and do not name either client.
+- The claims about delivered work — MCP servers for a fantasy sports app, a
+  Medicare agency's CRM, a family co-parenting app and MNdex — appear in
+  postings 1's boilerplate and posting 2's role description. They are
+  owner-supplied and true, and match `app/web/src/content/proof.ts`. Do not
+  extend them, and do not name the Medicare agency or the co-parenting app.
 - Apply subjects must stay exactly `Application: <Role Title>`, matching
   `docs/content/careers.md`, or the mail filing rule breaks.

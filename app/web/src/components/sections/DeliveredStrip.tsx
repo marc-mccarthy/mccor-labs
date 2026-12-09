@@ -3,10 +3,23 @@ import { Section } from '@/components/layout/Section'
 import { Stagger } from '@/components/motion/Stagger'
 import { Reveal } from '@/components/motion/Reveal'
 import { proof } from '@/content/proof'
+import type { ProofPoint } from '@/content/types'
 import { ui } from '@/content/ui'
 
-const COLUMNS_CLASS =
-  'sm:[&>*:first-child]:pr-8 sm:[&>*+*]:border-l sm:[&>*+*]:border-border sm:[&>*+*]:pl-8'
+function PointLabel({ point, index }: { point: ProofPoint; index: number }) {
+  if (point.building) {
+    return (
+      <span className="font-mono text-sm tracking-wider text-accent uppercase">
+        {ui.nowBuilding}
+      </span>
+    )
+  }
+  return (
+    <span aria-hidden="true" className="font-mono text-sm text-accent">
+      {String(index + 1).padStart(2, '0')}
+    </span>
+  )
+}
 
 export function DeliveredStrip() {
   return (
@@ -22,14 +35,16 @@ export function DeliveredStrip() {
             {ui.deliveredHeading}
           </h2>
         </Reveal>
-        <div className={`mt-6 grid gap-8 sm:grid-cols-2 sm:gap-0 ${COLUMNS_CLASS}`}>
+        <div className="mt-6 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           <Stagger>
             {proof.map((point, index) => (
-              <div key={point.text} className="flex flex-col gap-3">
-                <span aria-hidden="true" className="font-mono text-sm text-accent">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <p className="font-mono text-xl text-text">{point.text}</p>
+              <div
+                key={point.title}
+                className="flex flex-col gap-3 border-t border-border pt-6"
+              >
+                <PointLabel point={point} index={index} />
+                <h3 className="font-mono text-xl text-text">{point.title}</h3>
+                <p className="text-muted">{point.detail}</p>
               </div>
             ))}
           </Stagger>

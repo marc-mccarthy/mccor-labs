@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DeliveredStrip } from './DeliveredStrip'
 import { proof } from '@/content/proof'
+import { ui } from '@/content/ui'
 
 function mockMatchMedia(reduced: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -17,11 +18,14 @@ function mockMatchMedia(reduced: boolean) {
 }
 
 describe('DeliveredStrip', () => {
-  it('renders both proof points', () => {
+  it('renders every proof point title and detail', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
     for (const point of proof) {
-      expect(screen.getByText(point.text)).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { level: 3, name: point.title }),
+      ).toBeInTheDocument()
+      expect(screen.getByText(point.detail)).toBeInTheDocument()
     }
   })
 
@@ -50,7 +54,7 @@ describe('DeliveredStrip', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
     for (const point of proof) {
-      expect(screen.getByText(point.text)).toHaveClass('font-mono')
+      expect(screen.getByText(point.title)).toHaveClass('font-mono')
     }
   })
 
@@ -58,7 +62,7 @@ describe('DeliveredStrip', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
     for (const point of proof) {
-      expect(screen.getByText(point.text).closest('[data-reveal]')).not.toBeNull()
+      expect(screen.getByText(point.title).closest('[data-reveal]')).not.toBeNull()
     }
   })
 
@@ -70,21 +74,30 @@ describe('DeliveredStrip', () => {
     expect(sweeps[0]).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('numbers the proof points with accent indices hidden from assistive tech', () => {
+  it('numbers the delivered points with accent indices hidden from assistive tech', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
-    for (const index of ['01', '02']) {
+    const delivered = proof.filter((point) => !point.building)
+    for (const index of delivered.map((_, i) => String(i + 1).padStart(2, '0'))) {
       const label = screen.getByText(index)
       expect(label).toHaveClass('font-mono', 'text-accent')
       expect(label).toHaveAttribute('aria-hidden', 'true')
     }
   })
 
+  it('labels the in-progress point as now building, readable by assistive tech', () => {
+    mockMatchMedia(false)
+    render(<DeliveredStrip />)
+    const label = screen.getByText(ui.nowBuilding)
+    expect(label).toHaveClass('font-mono', 'text-accent')
+    expect(label).not.toHaveAttribute('aria-hidden')
+  })
+
   it('lifts the claims to text-xl text-text', () => {
     mockMatchMedia(false)
     render(<DeliveredStrip />)
     for (const point of proof) {
-      expect(screen.getByText(point.text)).toHaveClass('text-xl', 'text-text')
+      expect(screen.getByText(point.title)).toHaveClass('text-xl', 'text-text')
     }
   })
 })

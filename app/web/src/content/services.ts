@@ -51,7 +51,7 @@ export const services: readonly Service[] = [
     summary:
       'MCP servers, LLM features and analytics over data you already have — built to be evaluated, not just demoed.',
     detail:
-      'We have shipped MCP servers in production for a Medicare company and LLM-driven analytics across large databases for a major sports franchise. The work that goes wrong here almost always goes wrong the same way: a demo that impresses, then no way to tell whether it is right. So we build the evaluation alongside the feature, keep a human in the loop where being wrong is expensive, and are direct about the cases where a language model is the wrong tool and a query would do.',
+      'We have shipped MCP servers into production for a fantasy sports app, a Medicare agency’s CRM, a family co-parenting app and MNdex, which turns Minnesota public records into answers an AI assistant can cite. The work that goes wrong here almost always goes wrong the same way: a demo that impresses, then no way to tell whether it is right. So we build the evaluation alongside the feature, keep a human in the loop where being wrong is expensive, and are direct about the cases where a language model is the wrong tool and a query would do.',
     outcome: 'An AI feature with a measured quality baseline, not just a demo.',
     deliverables: [
       'Feasibility assessment, including where AI is the wrong answer',

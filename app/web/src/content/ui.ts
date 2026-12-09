@@ -14,6 +14,7 @@ export const ui = {
   ctaBody:
     'Book a call, no preparation needed. Tell us what you are trying to do and we will tell you plainly whether we can help.',
   deliveredHeading: 'Delivered',
+  nowBuilding: 'Now Building',
   featured: 'Featured',
   eyebrows: {
     services: 'Services',

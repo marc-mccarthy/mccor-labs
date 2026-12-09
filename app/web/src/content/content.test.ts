@@ -104,14 +104,24 @@ describe('team content', () => {
 })
 
 describe('proof content', () => {
-  it('carries exactly two proof points', () => {
-    expect(proof).toHaveLength(2)
+  it('carries five delivered projects and one in progress, listed last', () => {
+    expect(proof.filter((point) => !point.building)).toHaveLength(5)
+    expect(proof.at(-1)?.building).toBe(true)
   })
 
   it('names no client in a proof point', () => {
     for (const point of proof) {
-      expect(point.text).not.toMatch(/\b(Inc|LLC|Corp)\b/)
+      expect(`${point.title} ${point.detail}`).not.toMatch(/\b(Inc|LLC|Corp)\b/)
     }
+  })
+
+  it('makes no sports franchise or HIPAA claim anywhere in the delivered work', () => {
+    const copy = [
+      ...proof.flatMap((point) => [point.title, point.detail]),
+      ...services.map((service) => service.detail),
+      ...team.map((member) => member.bio),
+    ].join(' ')
+    expect(copy).not.toMatch(/franchise|HIPAA/i)
   })
 })
 

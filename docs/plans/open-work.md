@@ -1,6 +1,6 @@
 # Open work
 
-Created: 2026-10-17. Last update: 2026-11-30.
+Created: 2026-10-17. Last update: 2026-12-08.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -136,7 +136,6 @@ T35 go-live.
   Source text for these is in `docs/content/careers.md` and `job-postings.md`.
 - The careers intro and a contact-form pointer from Careers are not on the site (`careers.md`).
 - Contact success text "We will reply by email." (`ui.ts:53`) promises no reply time; the owner decides once the SES reply test passes.
-- Whether the Medicare and sports-franchise work was firm work or the founder's employer work, and whether the sector may be named.
 - `docs/content/careers.md` does not know the live Software Engineer II role; `job-postings.md` contradicts itself (full-time against contract-to-start; an "offer stage" line no posting has). Fix before using them.
 - Services says "how we price it" (`services/page.tsx:13,21`) and shows no price.
 - "Senior" wording (`site.ts:4,6`) against the founder bio (`team.ts:10`).

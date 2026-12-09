@@ -30,7 +30,7 @@ const KEPT_UNREFERENCED: ReadonlySet<string> = new Set([
   '/media/brand/mccor-ai-neural.webp',
   '/media/brand/mccor-code-synthesis.webp',
   '/media/brand/mccor-edge-telemetry.webp',
-  '/media/brand/mccor-stag-facebook-cover.png',
+  '/media/brand/mccor-stag-facebook-cover.jpg',
   '/media/brand/mccor-stag-head.jpg',
   '/media/brand/mccor-stag-head.webp',
   '/media/brand/mccor-stag-hero.jpg',

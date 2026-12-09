@@ -1,5 +1,6 @@
 export const site = {
   name: 'McCarthy Labs',
+  legalName: 'McCarthy Labs LLC',
   slogan: 'Swift by Instinct. Engineered to the Core.',
   lede: 'Speed that comes from having done it before. Systems built to hold long after launch. Senior engineers on your project from the first call to the last commit.',
   tagline:

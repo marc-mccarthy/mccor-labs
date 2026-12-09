@@ -44,6 +44,7 @@ export const ui = {
   formErrorRateLimit: 'Too many attempts. Please wait a minute and try again.',
   formErrorServer: `We could not send that. Email us at ${site.contactEmail}; your message is still in the box below.`,
   footerRights: 'All rights reserved.',
+  footerOperator: `McCor Labs and mccorlabs.com are operated by ${site.legalName}.`,
   contactAsideHeading: 'Other Ways In',
   contactAsideFallback: 'The details are in the panel.',
   contactAsideEmail: 'Email',

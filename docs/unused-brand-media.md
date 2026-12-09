@@ -46,7 +46,7 @@ to the pool, list it there and remove it from this table and `KEPT_UNREFERENCED`
 | [mccor-ai-neural.webp](../app/web/public/media/brand/mccor-ai-neural.webp)                   | 200 KB |
 | [mccor-code-synthesis.webp](../app/web/public/media/brand/mccor-code-synthesis.webp)         | 116 KB |
 | [mccor-edge-telemetry.webp](../app/web/public/media/brand/mccor-edge-telemetry.webp)         | 168 KB |
-| [mccor-stag-facebook-cover.png](../app/web/public/media/brand/mccor-stag-facebook-cover.png) | 526 KB |
+| [mccor-stag-facebook-cover.jpg](../app/web/public/media/brand/mccor-stag-facebook-cover.jpg) | 185 KB |
 | [mccor-stag-head.jpg](../app/web/public/media/brand/mccor-stag-head.jpg)                     | 368 KB |
 | [mccor-stag-head.webp](../app/web/public/media/brand/mccor-stag-head.webp)                   | 40 KB  |
 | [mccor-stag-hero.jpg](../app/web/public/media/brand/mccor-stag-hero.jpg)                     | 600 KB |

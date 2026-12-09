@@ -88,7 +88,7 @@ describe('services content', () => {
     ])
   })
 
-  it('claims no delivered work beyond the two the owner supplied', () => {
+  it('makes no accuracy guarantee in the service descriptions', () => {
     const prose = services.map((s) => s.detail).join(' ')
     expect(prose).not.toMatch(/hallucination-free|100% accurate|guaranteed/i)
   })

@@ -112,10 +112,11 @@ models is not allowed for this account`. A Nova 2 Lite `Converse` call answered 
 eval run 48239882882 passed through the `mccorlabs-github-evals` role on 2026-12-09. AWS granted
 default quotas only; ask on the case for more if the lab hits them.
 
-Design and tasks are in "Live lab design" and "Live lab plan" below. Not built: T18 lab Lambda,
-Function URL, `/api/lab/*` route, reserved concurrency and drift test, T20 recorded-trace exports,
-T28 `RecordedRace`, T32 live e2e and CI flag. Waiting on the owner: T31 privacy approval, T34 cost
-gate, T35 go-live.
+Design and tasks are in "Live lab design" and "Live lab plan" below. Not built: T32 live e2e and
+CI flag, T33 full verification. Waiting on the owner: T31 privacy approval, T34 cost gate, T35
+go-live. Open: nothing passes `recordedArgueTrace` to `ArgueLane`'s `recordedSummary`, so argue has
+no recorded fallback on the page; no plan task covers it. The lab Function URL has no 5xx alarm
+(`alarms.tf` lists only contact and feedback).
 
 ## Owner only
 
@@ -434,9 +435,9 @@ The theme has no semantic status tokens and no hue clearly apart from the warm b
 **Status 2026-10-18 (audited against main):**
 
 - Bedrock works as of 2026-12-08 (see "M4 Live lab"). T34 and T35 are owner steps.
-- Done (23): T1 pre-flight on 2026-12-09 (the US profile routes to us-east-1, us-east-2 and us-west-2; account Lambda concurrency is 10, so T18 sets `lab_reserved_concurrency = -1` per the Ruling); T11 traces in `app/web/src/content/lab/traces/`; T12 `lab/replay.ts`; T13–T14 `handlers/lab.ts` (routes on the Function URL `rawPath`; an AccessDenied from the counter is a 500, only one from Bedrock is the brake); T15 needed no change, `build.mjs` already bundles every handler into `dist/lab.zip`; T2 `app/api/src/config.ts`; T3 `lab/types.ts`, `lab/validate.ts`; T4 `lab/killFlag.ts`, `lab/logEvent.ts`; T5 `lab/cost.ts`, `scripts/worst-case.ts`; T6 `lab/guardrail.ts`; T7 `lab/argue.ts`; T10 `scripts/record-trace.ts`; T16 `infra/modules/lab_api/guardrail.tf`; T17 `lab_iam.tf`; T19 `brake.tf`; T23 `CostLine.tsx`; T24 `useLabRun.ts`; T25 `RaceLane.tsx`, `LaneParts.tsx`; T26 `RaceInputs.tsx`; T27 `ArgueLane.tsx`; T29 `LiveLabPanel.tsx` + `env.labLive` (`app/web/src/lib/env.ts:59`); T30 privacy text in `legal.ts`. Paths under `app/api/src/` and `app/web/src/components/lab/` unless shown.
+- Done (26): T18 `infra/modules/lab_api/lab.tf` and `app/api/src/infraDrift.test.ts` (the module default stays 2; the root passes `lab_reserved_concurrency = -1`); T20 trace exports in `app/web/src/lib/lab.ts`; T28 `RecordedRace.tsx`, mounted after `WorkflowBuilder` on the lab page; T1 pre-flight on 2026-12-09 (the US profile routes to us-east-1, us-east-2 and us-west-2; account Lambda concurrency is 10, so T18 sets `lab_reserved_concurrency = -1` per the Ruling); T11 traces in `app/web/src/content/lab/traces/`; T12 `lab/replay.ts`; T13–T14 `handlers/lab.ts` (routes on the Function URL `rawPath`; an AccessDenied from the counter is a 500, only one from Bedrock is the brake); T15 needed no change, `build.mjs` already bundles every handler into `dist/lab.zip`; T2 `app/api/src/config.ts`; T3 `lab/types.ts`, `lab/validate.ts`; T4 `lab/killFlag.ts`, `lab/logEvent.ts`; T5 `lab/cost.ts`, `scripts/worst-case.ts`; T6 `lab/guardrail.ts`; T7 `lab/argue.ts`; T10 `scripts/record-trace.ts`; T16 `infra/modules/lab_api/guardrail.tf`; T17 `lab_iam.tf`; T19 `brake.tf`; T23 `CostLine.tsx`; T24 `useLabRun.ts`; T25 `RaceLane.tsx`, `LaneParts.tsx`; T26 `RaceInputs.tsx`; T27 `ArgueLane.tsx`; T29 `LiveLabPanel.tsx` + `env.labLive` (`app/web/src/lib/env.ts:59`); T30 privacy text in `legal.ts`. Paths under `app/api/src/` and `app/web/src/components/lab/` unless shown.
 - Done differently from this plan's text (code wins): T8 `lab/race.ts` (labels in the user message, `temperature: 0`), T9 `lab/score.ts` (Jaccard scoring), T21 `lib/labCost.ts` (rounds up, guardrail share), T22 `content/lab/copy.ts` `labLive` (Title Case).
-- Not built: T18 lab Lambda + Function URL + `/api/lab/*` in `lab_api/outputs.tf` `api_origins` + reserved concurrency + `infraDrift.test.ts`, T20 `recordedRaceTrace`/`recordedArgueTrace`, T28 `RecordedRace`, T32 `lab-live.spec.ts` + CI flag, T33 full verification.
+- Not built: T32 `lab-live.spec.ts` + CI flag, T33 full verification.
 
 **Where the shipped phases live (read these instead of the deleted plans):**
 

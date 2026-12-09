@@ -23,6 +23,11 @@ const EXAMPLES = [
 
 const LIVE_RACE = { mode: 'live', runsLeft: 49, result: recordedRaceTrace.result }
 
+test.skip(
+  process.env.NEXT_PUBLIC_LAB_LIVE !== '1',
+  'needs a build and run with NEXT_PUBLIC_LAB_LIVE=1',
+)
+
 type Reply = { status: number; body: unknown } | 'hang'
 
 function liveLab(page: Page): Locator {

@@ -201,11 +201,30 @@ describe('lab handler env', () => {
   })
 
   it.each(['TABLE_NAME', 'LAB_FLAG_PARAM', 'GUARDRAIL_ID', 'GUARDRAIL_VERSION'])(
-    'throws at module load when %s is empty',
+    'returns 500 server and logs one line when %s is empty',
     async (name) => {
       vi.resetModules()
       vi.stubEnv(name, '')
-      await expect(import('./lab')).rejects.toThrow(`missing env ${name}`)
+      const { handler } = await import('./lab')
+      const result = await handler(event('POST', '/api/lab/race', raceBody))
+      expect(result.statusCode).toBe(500)
+      expect(body(result)).toEqual({ reason: 'server' })
+      expect(logLines()).toEqual([
+        {
+          event: 'lab_request',
+          route: 'race',
+          outcome: 'error',
+          error: 'Error',
+          ms: expect.any(Number) as number,
+        },
+      ])
+      expect(stdout()).not.toContain('Card charged twice')
     },
   )
+
+  it('loads the module when env is missing', async () => {
+    vi.resetModules()
+    vi.stubEnv('TABLE_NAME', '')
+    await expect(import('./lab')).resolves.toHaveProperty('handler')
+  })
 })

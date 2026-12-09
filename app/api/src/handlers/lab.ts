@@ -127,6 +127,17 @@ function raceOutputText(answers: string[]): string {
   return answers.map((answer) => (answer === '' ? '-' : answer)).join('\n')
 }
 
+function respond(kind: Kind | null, ms: number, result: Reply): LambdaFunctionURLResult {
+  logEvent({
+    event: 'lab_request',
+    route: kind ?? 'unknown',
+    outcome: result.outcome,
+    ...result.log,
+    ms,
+  })
+  return json(result.status, result.body)
+}
+
 export function createLabHandler(deps: LabDeps) {
   function check(source: 'INPUT' | 'OUTPUT', text: string, signal: AbortSignal) {
     return checkText(deps.bedrock, { ...deps.guardrail, source, text }, signal)
@@ -266,21 +277,11 @@ export function createLabHandler(deps: LabDeps) {
     }
   }
 
-  function respond(kind: Kind | null, started: number, result: Reply) {
-    logEvent({
-      event: 'lab_request',
-      route: kind ?? 'unknown',
-      outcome: result.outcome,
-      ...result.log,
-      ms: deps.clock() - started,
-    })
-    return json(result.status, result.body)
-  }
-
   return async (event: LabEvent): Promise<LambdaFunctionURLResult> => {
     const started = deps.clock()
     const kind = route(event)
-    return respond(kind, started, await handle(kind, event))
+    const result = await handle(kind, event)
+    return respond(kind, deps.clock() - started, result)
   }
 }
 
@@ -312,4 +313,14 @@ function defaultDeps(): LabDeps {
   }
 }
 
-export const handler = createLabHandler(defaultDeps())
+let built: ReturnType<typeof createLabHandler> | undefined
+
+export async function handler(event: LabEvent): Promise<LambdaFunctionURLResult> {
+  const started = Date.now()
+  try {
+    built ??= createLabHandler(defaultDeps())
+  } catch (error) {
+    return respond(route(event), Date.now() - started, serverError(error))
+  }
+  return built(event)
+}

@@ -183,7 +183,7 @@ test('blocked shows the safety filter text', async ({ page }) => {
 
 test('a 503 shows an alert and Retry runs again from the trigger', async ({ page }) => {
   const calls = await mockLab(page, 'race', [
-    { status: 503, body: { error: 'unavailable' } },
+    { status: 503, body: { reason: 'busy' } },
     { status: 200, body: LIVE_RACE },
   ])
   await openReady(page)
@@ -260,7 +260,7 @@ test('live lab buttons are at least 44 by 44 px on the live and 503 states', asy
 }) => {
   await mockLab(page, 'race', [
     { status: 200, body: LIVE_RACE },
-    { status: 503, body: { error: 'unavailable' } },
+    { status: 503, body: { reason: 'busy' } },
   ])
   await openReady(page)
   await liveLab(page).getByRole('button', { name: labLive.addExample }).click()

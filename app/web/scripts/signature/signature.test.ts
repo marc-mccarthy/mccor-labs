@@ -22,7 +22,7 @@ const cardTemplate = readFileSync(join(import.meta.dirname, 'card-template.html'
 const ctx: SignatureContext = {
   assetBase: 'https://mccorlabs.com/sig/framed',
   siteUrl: 'https://mccorlabs.com',
-  company: 'McCor Labs',
+  company: 'McCarthy Labs',
   tokens: readTokens(css),
 }
 
@@ -105,10 +105,10 @@ describe('renderSignature', () => {
   })
 
   it('splits the role from the specialty line', () => {
-    expect(html).toContain('Founder, McCor Labs')
+    expect(html).toContain('Founder, McCarthy Labs')
     expect(html).toContain('Full-Stack &amp; AI Engineer')
     const plain = render({ ...person, title: 'Designer' })
-    expect(plain).toContain('Designer, McCor Labs')
+    expect(plain).toContain('Designer, McCarthy Labs')
     expect(plain).not.toContain('padding-top:2px">Designer')
   })
 
@@ -132,7 +132,9 @@ describe('renderSignature', () => {
   })
 
   it('keeps the role line and crest alt as in the reference', () => {
-    expect(flat(html)).toContain('font-weight:700;padding-top:7px"> Founder, McCor Labs')
+    expect(flat(html)).toContain(
+      'font-weight:700;padding-top:7px"> Founder, McCarthy Labs',
+    )
     expect(html).toContain('alt="McCarthy coat of arms"')
   })
 
@@ -289,7 +291,7 @@ describe('renderCardSignature', () => {
   it('stacks name, role, specialty, email and phone in order', () => {
     const order = [
       'Marc &lt;McCarthy&gt;',
-      'Founder, McCor Labs',
+      'Founder, McCarthy Labs',
       'Full-Stack &amp; AI Engineer',
       'mailto:',
       'tel:+16125550123',
@@ -342,7 +344,7 @@ describe('renderCardSignature', () => {
     expect(bare).not.toContain('card-icon-linkedin')
     expect(bare).not.toContain('card-icon-github')
     expect(bare).toContain('card-icon-mccor')
-    expect(bare).toContain('Consultation Specialist, McCor Labs')
+    expect(bare).toContain('Consultation Specialist, McCarthy Labs')
   })
 
   it('uses only theme colours', () => {

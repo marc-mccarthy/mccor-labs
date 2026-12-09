@@ -35,8 +35,8 @@ describe('StagLogo', () => {
   })
 
   it('applies accessible alt text correctly', () => {
-    const { rerender } = render(<StagLogo alt="McCor Stag Logo" />)
-    expect(screen.getByAltText('McCor Stag Logo')).toBeInTheDocument()
+    const { rerender } = render(<StagLogo alt="McCarthy Stag Logo" />)
+    expect(screen.getByAltText('McCarthy Stag Logo')).toBeInTheDocument()
 
     rerender(<StagLogo variant="monochrome" alt="" />)
     const svg = document.querySelector('svg')

@@ -204,7 +204,7 @@ interface IconLink {
 function iconLinks(person: Person, ctx: SignatureContext): IconLink[] {
   const website = person.website ?? ''
   const icons = [
-    { href: website === '' ? ctx.siteUrl : website, key: 'mccor', alt: 'McCor Labs' },
+    { href: website === '' ? ctx.siteUrl : website, key: 'mccor', alt: 'McCarthy Labs' },
     { href: person.linkedin, key: 'linkedin', alt: 'LinkedIn' },
     { href: person.github, key: 'github', alt: 'GitHub' },
   ] as const

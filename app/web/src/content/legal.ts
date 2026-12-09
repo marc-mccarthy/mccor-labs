@@ -94,7 +94,7 @@ export const privacy: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'McCor Labs LLC is a software development firm based in Minnesota, United States. This policy explains what happens to information you give us through this website.',
+          text: 'McCarthy Labs LLC is a software development firm based in Minnesota, United States. This policy explains what happens to information you give us through this website.',
         },
         {
           kind: 'p',
@@ -102,7 +102,7 @@ export const privacy: LegalDocument = {
         },
         {
           kind: 'p',
-          text: 'Postal address: TODO(owner): a real PO box for McCor Labs LLC, to replace the placeholder address before publishing.',
+          text: 'Postal address: TODO(owner): a real PO box for McCarthy Labs LLC, to replace the placeholder address before publishing.',
         },
       ],
     },
@@ -357,7 +357,7 @@ export const terms: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'These terms apply to your use of this website, operated by McCor Labs LLC, a Minnesota limited liability company. TODO(owner): attorney review of the whole of this page before publishing. No terms source copy was supplied, so this text is a minimal draft.',
+          text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company. TODO(owner): attorney review of the whole of this page before publishing. No terms source copy was supplied, so this text is a minimal draft.',
         },
       ],
     },
@@ -375,7 +375,7 @@ export const terms: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'The site describes what we do and how we work. It is general information, not an offer or a quotation. Any engagement is governed by a written agreement between you and McCor Labs LLC, and nothing on this site forms part of that agreement unless it says so.',
+          text: 'The site describes what we do and how we work. It is general information, not an offer or a quotation. Any engagement is governed by a written agreement between you and McCarthy Labs LLC, and nothing on this site forms part of that agreement unless it says so.',
         },
       ],
     },
@@ -384,7 +384,7 @@ export const terms: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'The text, design and code of this site belong to McCor Labs LLC unless stated otherwise. You may link to it freely.',
+          text: 'The text, design and code of this site belong to McCarthy Labs LLC unless stated otherwise. You may link to it freely.',
         },
       ],
     },

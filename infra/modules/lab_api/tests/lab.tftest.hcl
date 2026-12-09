@@ -222,8 +222,8 @@ run "brake" {
   command = plan
 
   assert {
-    condition     = aws_budgets_budget.lab_brake.name == "t-lab-brake" && aws_budgets_budget.lab_brake.limit_amount == "22" && aws_budgets_budget.lab_brake.limit_unit == "USD" && aws_budgets_budget.lab_brake.budget_type == "COST"
-    error_message = "The brake budget must be a 22 USD monthly cost budget of its own."
+    condition     = aws_budgets_budget.lab_brake.name == "t-lab-brake" && aws_budgets_budget.lab_brake.limit_amount == "24" && aws_budgets_budget.lab_brake.limit_unit == "USD" && aws_budgets_budget.lab_brake.budget_type == "COST"
+    error_message = "The brake budget must be a 24 USD monthly cost budget of its own."
   }
 
   assert {

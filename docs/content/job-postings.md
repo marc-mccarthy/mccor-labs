@@ -23,9 +23,9 @@ Nothing below invents a benefit, a salary, a client name or a metric.
 Used at the top or bottom of each posting. Keep it identical across all four so
 it can be maintained in one place.
 
-### About McCor Labs
+### About McCarthy Labs
 
-McCor Labs LLC is a four-person development firm in the Twin Cities. We build
+McCarthy Labs LLC is a four-person development firm in the Twin Cities. We build
 websites and applications for clients, integrate AI into products where it
 genuinely helps, consult for other development teams, and teach. Our work has
 included MCP servers in production that connect AI assistants to a fantasy

@@ -55,7 +55,7 @@ export function Header() {
       className="sticky top-0 z-40 border-b border-border bg-base/80 backdrop-blur"
     >
       <Container className="flex h-16 items-center justify-between gap-3 md:gap-6">
-        <Link href="/" aria-label="McCor Labs home" className="press hover:opacity-90">
+        <Link href="/" aria-label="McCarthy Labs home" className="press hover:opacity-90">
           <Logo size="sm" />
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">

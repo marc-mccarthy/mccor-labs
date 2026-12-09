@@ -32,7 +32,7 @@ describe('HomePage', () => {
 
   it('sets an absolute title that skips the layout template', () => {
     expect(metadata.title).toEqual({
-      absolute: 'McCor Labs · Swift by Instinct. Engineered to the Core.',
+      absolute: 'McCarthy Labs · Swift by Instinct. Engineered to the Core.',
     })
     expect(metadata.alternates).toEqual({ canonical: '/' })
   })

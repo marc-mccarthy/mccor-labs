@@ -10,7 +10,7 @@ import { roles } from './careers'
 
 describe('site content', () => {
   it('has a name and tagline', () => {
-    expect(site.name).toBe('McCor Labs')
+    expect(site.name).toBe('McCarthy Labs')
     expect(site.tagline).toContain('websites, applications and AI features')
   })
 

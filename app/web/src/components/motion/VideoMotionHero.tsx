@@ -161,7 +161,7 @@ export function VideoMotionHero({
   introSrc,
   introWebmSrc,
   onIntroChange,
-  altText = 'McCor Labs hero visual',
+  altText = 'McCarthy Labs hero visual',
   className,
   objectPosition = 'object-right lg:object-[90%_center]',
   children,

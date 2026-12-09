@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# McCor Labs
+# McCarthy Labs
 
 Next.js 16 static export (app/web), Terraform (infra/), brand media (app/web/public/media/brand/). Antigravity (agy) is a second agent for assets and diff review.
 

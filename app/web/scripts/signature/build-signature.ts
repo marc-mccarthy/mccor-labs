@@ -26,7 +26,7 @@ const SRC_DIR = join(HERE, 'framed-src')
 const PHOTO_DIR = join(HERE, 'photos')
 const ASSET_BASE = 'https://mccorlabs.com/sig/framed'
 const SITE_URL = 'https://mccorlabs.com'
-const COMPANY = 'McCor Labs'
+const COMPANY = 'McCarthy Labs'
 
 interface Box {
   width: number

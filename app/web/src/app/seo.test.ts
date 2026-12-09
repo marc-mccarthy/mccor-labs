@@ -85,7 +85,7 @@ describe('page metadata', () => {
       expect(resolveUrl(metadata.alternates?.canonical)).toBe(`${env.siteUrl}${path}`)
       expect(resolveUrl(metadata.openGraph?.url)).toBe(`${env.siteUrl}${path}`)
       expect(metadata.openGraph).toMatchObject({
-        siteName: 'McCor Labs',
+        siteName: 'McCarthy Labs',
         locale: 'en_US',
       })
     },

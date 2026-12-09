@@ -29,7 +29,7 @@ export function Logo({ size = 'md', showWordmark = true, className }: LogoProps)
 
       {showWordmark && (
         <span className={cn('leading-none font-bold text-text', text)}>
-          McCor <span className="text-accent">Labs</span>
+          McCarthy <span className="text-accent">Labs</span>
         </span>
       )}
     </div>

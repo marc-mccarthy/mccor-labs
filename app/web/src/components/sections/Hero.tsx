@@ -38,7 +38,7 @@ export function Hero() {
             introSrc={intro.mp4}
             introWebmSrc={intro.webm}
             onIntroChange={setIntroPlaying}
-            altText="McCor Labs dark monolith architecture with glowing red stag"
+            altText="McCarthy Labs dark monolith architecture with glowing red stag"
             className="absolute inset-0"
             objectPosition="object-right lg:object-[92%_center]"
           />

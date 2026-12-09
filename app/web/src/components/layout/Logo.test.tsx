@@ -5,13 +5,13 @@ import { Logo } from './Logo'
 describe('Logo', () => {
   it('renders brand wordmark by default', () => {
     render(<Logo />)
-    expect(screen.getByText(/McCor/i)).toBeInTheDocument()
+    expect(screen.getByText(/McCarthy/i)).toBeInTheDocument()
     expect(screen.getByText(/Labs/i)).toBeInTheDocument()
   })
 
   it('can hide wordmark for icon-only usage', () => {
     render(<Logo showWordmark={false} />)
-    expect(screen.queryByText(/McCor/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/McCarthy/i)).not.toBeInTheDocument()
   })
 
   it('uses only design tokens for color', () => {

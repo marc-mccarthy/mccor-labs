@@ -55,14 +55,15 @@ module "lab_api" {
   count  = local.has_domain ? 1 : 0
   source = "./modules/lab_api"
 
-  name              = var.NAME
-  package_dir       = "${path.module}/../app/api/dist"
-  ses_identity_arn  = module.mailserver[0].ses_identity_arn
-  contact_from      = "website@${var.DOMAIN_NAME}"
-  contact_to        = "${var.ADMIN_MAILBOX}@${var.DOMAIN_NAME}"
-  alert_email       = var.ALERT_EMAIL
-  alarm_topic_arn   = module.mailserver[0].alerts_topic_arn
-  brake_extra_roles = { for role in aws_iam_role.evals : "evals" => { name = role.name, arn = role.arn } }
+  name                     = var.NAME
+  package_dir              = "${path.module}/../app/api/dist"
+  ses_identity_arn         = module.mailserver[0].ses_identity_arn
+  contact_from             = "website@${var.DOMAIN_NAME}"
+  contact_to               = "${var.ADMIN_MAILBOX}@${var.DOMAIN_NAME}"
+  alert_email              = var.ALERT_EMAIL
+  alarm_topic_arn          = module.mailserver[0].alerts_topic_arn
+  brake_extra_roles        = { for role in aws_iam_role.evals : "evals" => { name = role.name, arn = role.arn } }
+  lab_reserved_concurrency = -1
 }
 
 module "site" {

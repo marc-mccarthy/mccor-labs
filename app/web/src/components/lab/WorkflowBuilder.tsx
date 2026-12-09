@@ -32,6 +32,7 @@ import {
   type Frequency,
   type QuestionKey,
   type RuleId,
+  type Verdict,
 } from '@/content/lab/rubric'
 import { env } from '@/lib/env'
 
@@ -49,6 +50,7 @@ const ADD_LIMIT_ID = 'lab-add-limit'
 export interface WorkflowBuilderProps {
   readonly snippets: Readonly<Record<RuleId, ReactNode>>
   readonly recordedArgueSummary?: string
+  readonly recordedArgueVerdict?: Verdict
 }
 
 interface Status {
@@ -59,6 +61,7 @@ interface Status {
 export function WorkflowBuilder({
   snippets,
   recordedArgueSummary,
+  recordedArgueVerdict,
 }: WorkflowBuilderProps) {
   const [state, dispatch] = useReducer(workflowReducer, undefined, initialWorkflow)
   const [openId, setOpenId] = useState<string | null>('step-1')
@@ -354,6 +357,7 @@ export function WorkflowBuilder({
           }))}
           onAnnounce={announce}
           recordedArgueSummary={recordedArgueSummary}
+          recordedArgueVerdict={recordedArgueVerdict}
         />
       )}
       <SendResult

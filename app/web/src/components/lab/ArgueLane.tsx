@@ -19,6 +19,7 @@ export interface ArgueLaneProps {
   readonly state: LaneState<ArgueResult>
   readonly onRun: () => void
   readonly recordedSummary?: string
+  readonly recordedVerdict?: Verdict
   readonly disabledReason?: string
 }
 
@@ -81,6 +82,7 @@ export function ArgueLane({
   state,
   onRun,
   recordedSummary,
+  recordedVerdict,
   disabledReason,
 }: ArgueLaneProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -88,6 +90,10 @@ export function ArgueLane({
   const inputId = `${baseId}-summary`
   const noticeId = `${baseId}-notice`
   const running = state.status === 'running'
+  const shownVerdict =
+    state.status === 'recorded' && recordedVerdict !== undefined
+      ? recordedVerdict
+      : verdict
 
   function retry() {
     triggerRef.current?.focus()
@@ -125,9 +131,9 @@ export function ArgueLane({
       />
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted">{labLive.argueVerdictLabel}</span>
-        <Badge variant={verdict}>
-          <span aria-hidden="true" className={VERDICT_STYLE[verdict].marker} />
-          {verdictCopy[verdict].label}
+        <Badge variant={shownVerdict}>
+          <span aria-hidden="true" className={VERDICT_STYLE[shownVerdict].marker} />
+          {verdictCopy[shownVerdict].label}
         </Badge>
       </p>
       {state.status === 'blocked' ? <LaneBlocked /> : null}

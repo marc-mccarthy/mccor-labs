@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import argueTraceJson from '@/content/lab/traces/argue-recorded.json'
 import raceTraceJson from '@/content/lab/traces/race-recorded.json'
 import { parseArgueResult, parseRaceResult } from './lab'
@@ -18,7 +18,22 @@ describe('recorded traces', () => {
     expect(recordedArgueTrace).toEqual({
       recordedAt: argueTraceJson.recordedAt,
       result: parseArgueResult(argueTraceJson.result),
-      request: { stepSummary: argueTraceJson.request.stepSummary },
+      request: {
+        stepSummary: argueTraceJson.request.stepSummary,
+        verdict: argueTraceJson.request.verdict,
+      },
     })
+  })
+
+  it('rejects an argue trace whose verdict is not a known verdict', async () => {
+    vi.resetModules()
+    vi.doMock('@/content/lab/traces/argue-recorded.json', () => ({
+      default: {
+        ...argueTraceJson,
+        request: { ...argueTraceJson.request, verdict: 'magic' },
+      },
+    }))
+    await expect(import('./labTraces')).rejects.toThrow('invalid_trace')
+    vi.doUnmock('@/content/lab/traces/argue-recorded.json')
   })
 })

@@ -61,6 +61,7 @@ export default async function LabPage() {
       <WorkflowBuilder
         snippets={snippets}
         recordedArgueSummary={recordedArgueTrace.request.stepSummary}
+        recordedArgueVerdict={recordedArgueTrace.request.verdict}
       />
       <RecordedRace />
       <RecordedArgue />

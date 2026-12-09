@@ -30,6 +30,7 @@ export interface LiveLabPanelProps {
   readonly steps: readonly LiveLabStep[]
   readonly onAnnounce: (text: string) => void
   readonly recordedArgueSummary?: string
+  readonly recordedArgueVerdict?: Verdict
 }
 
 interface RaceBlockProps {
@@ -44,6 +45,7 @@ interface ArgueBlockProps {
   readonly stepName: string
   readonly verdict: Verdict
   readonly recordedSummary?: string
+  readonly recordedVerdict?: Verdict
   readonly onAnnounce: (text: string) => void
   readonly onRunningChange: (running: boolean) => void
 }
@@ -112,6 +114,7 @@ function ArgueBlock({
   stepName,
   verdict,
   recordedSummary,
+  recordedVerdict,
   onAnnounce,
   onRunningChange,
 }: ArgueBlockProps) {
@@ -132,6 +135,7 @@ function ArgueBlock({
       verdict={verdict}
       state={state}
       recordedSummary={recordedSummary}
+      recordedVerdict={recordedVerdict}
       disabledReason={summary.trim() === '' ? labLive.argueDisabledNoName : undefined}
       onRun={() => {
         start({ stepSummary: summary.trim(), verdict })
@@ -144,6 +148,7 @@ export function LiveLabPanel({
   steps,
   onAnnounce,
   recordedArgueSummary,
+  recordedArgueVerdict,
 }: LiveLabPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [examples, setExamples] = useState<RaceExample[]>(emptyExamples)
@@ -202,6 +207,7 @@ export function LiveLabPanel({
             stepName={step.name}
             verdict={step.verdict}
             recordedSummary={recordedArgueSummary}
+            recordedVerdict={recordedArgueVerdict}
             onAnnounce={onAnnounce}
             onRunningChange={setArgueRunning}
           />

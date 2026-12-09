@@ -1,0 +1,353 @@
+import {
+  AccessDeniedException,
+  ApplyGuardrailCommand,
+  BedrockRuntimeClient,
+  ConverseCommand,
+  ThrottlingException,
+} from '@aws-sdk/client-bedrock-runtime'
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
+import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { mockClient } from 'aws-sdk-client-mock'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { MODEL_LABEL, PRICES_AS_OF } from '../config'
+import { runCostUsd } from '../lab/cost'
+import { recordedRace } from '../lab/replay'
+import { programAnswers, scoreAnswers } from '../lab/score'
+import { createLabHandler, type LabEvent } from './lab'
+
+vi.hoisted(() => {
+  process.env.TABLE_NAME = 'mccorlabs-lab'
+  process.env.LAB_FLAG_PARAM = '/mccorlabs/labs/should-this-be-ai/enabled'
+  process.env.GUARDRAIL_ID = 'g-1'
+  process.env.GUARDRAIL_VERSION = '1'
+})
+
+const ddb = mockClient(DynamoDBDocumentClient)
+const bedrock = mockClient(BedrockRuntimeClient)
+
+const examples = [
+  { input: 'Card charged twice', expected: 'billing' },
+  { input: 'Cannot log in to my account', expected: 'account' },
+  { input: 'Refund the card charge', expected: 'billing' },
+]
+const expected = examples.map((example) => example.expected)
+const raceBody = JSON.stringify({ examples })
+const argueBody = JSON.stringify({
+  stepSummary: 'Sort support emails by topic',
+  verdict: 'rules',
+})
+const argueText = 'A trained model would adapt to new topics.'
+
+function event(path: string, body: string): LabEvent {
+  return {
+    rawPath: path,
+    body,
+    isBase64Encoded: false,
+    requestContext: { http: { method: 'POST' } },
+  }
+}
+
+function setup() {
+  let tick = 0
+  return createLabHandler({
+    bedrock: new BedrockRuntimeClient({ region: 'us-east-1' }),
+    ddb: DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' })),
+    isLive: () => Promise.resolve(true),
+    table: 'mccorlabs-lab',
+    guardrail: { id: 'g-1', version: '7' },
+    now: () => new Date('2026-10-09T12:00:00Z'),
+    clock: () => (tick += 10),
+  })
+}
+
+function guardrail(source: 'INPUT' | 'OUTPUT', units: number, blocked = false) {
+  bedrock.on(ApplyGuardrailCommand, { source }).resolves({
+    action: blocked ? 'GUARDRAIL_INTERVENED' : 'NONE',
+    outputs: blocked ? [{ text: 'Sorry, blocked.' }] : [],
+    usage: { contentPolicyUnits: units },
+  } as never)
+}
+
+function toolReply(answers: string[]) {
+  return {
+    output: {
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            toolUse: {
+              toolUseId: 't-1',
+              name: 'submit_answers',
+              input: { answers: answers.map((answer, i) => ({ index: i + 1, answer })) },
+            },
+          },
+        ],
+      },
+    },
+    stopReason: 'tool_use',
+    usage: { inputTokens: 400, outputTokens: 60 },
+  } as never
+}
+
+function textReply(text: string) {
+  return {
+    output: { message: { role: 'assistant', content: [{ text }] } },
+    usage: { inputTokens: 130, outputTokens: 70 },
+  } as never
+}
+
+let written: string[] = []
+
+function logLines(): Record<string, unknown>[] {
+  return written
+    .map((chunk) => JSON.parse(chunk) as Record<string, unknown>)
+    .filter((line) => line.event === 'lab_request')
+}
+
+function body(result: { body: string }): Record<string, unknown> {
+  return JSON.parse(result.body) as Record<string, unknown>
+}
+
+function guardrailInputs() {
+  return bedrock.commandCalls(ApplyGuardrailCommand).map((call) => call.args[0].input)
+}
+
+beforeEach(() => {
+  ddb.reset()
+  bedrock.reset()
+  ddb.on(UpdateCommand).resolves({ Attributes: { used: 3 } })
+  written = []
+  vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+    written.push(String(chunk))
+    return true
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('lab handler live race', () => {
+  it('runs guardrail, model, guardrail and returns the scored result', async () => {
+    const modelAnswers = ['billing', 'account', 'account']
+    guardrail('INPUT', 2)
+    guardrail('OUTPUT', 1)
+    bedrock.on(ConverseCommand).resolves(toolReply(modelAnswers))
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(result.statusCode).toBe(200)
+    const names = bedrock.calls().map((call) => call.args[0].constructor.name)
+    expect(names).toEqual([
+      'ApplyGuardrailCommand',
+      'ConverseCommand',
+      'ApplyGuardrailCommand',
+    ])
+    const program = programAnswers(examples)
+    expect(body(result)).toEqual({
+      mode: 'live',
+      runsLeft: 47,
+      result: {
+        kind: 'race',
+        modelLabel: MODEL_LABEL,
+        pricesAsOf: PRICES_AS_OF,
+        model: {
+          answers: modelAnswers,
+          ...scoreAnswers(modelAnswers, expected),
+          ms: 10,
+          inputTokens: 400,
+          outputTokens: 60,
+          guardrailUnits: 3,
+          costUsd: runCostUsd({
+            inputTokens: 400,
+            outputTokens: 60,
+            guardrailUnits: 3,
+            ms: 50,
+          }),
+        },
+        program: {
+          answers: program,
+          ...scoreAnswers(program, expected),
+          ms: 10,
+          costUsd: 0,
+        },
+      },
+    })
+  })
+
+  it('sends the examples to the input guardrail and the answers to the output guardrail', async () => {
+    guardrail('INPUT', 1)
+    guardrail('OUTPUT', 1)
+    bedrock.on(ConverseCommand).resolves(toolReply(['billing']))
+
+    await setup()(event('/api/lab/race', raceBody))
+
+    expect(guardrailInputs()).toEqual([
+      {
+        guardrailIdentifier: 'g-1',
+        guardrailVersion: '7',
+        source: 'INPUT',
+        content: [
+          {
+            text: {
+              text: 'Card charged twice\nbilling\nCannot log in to my account\naccount\nRefund the card charge\nbilling',
+            },
+          },
+        ],
+      },
+      {
+        guardrailIdentifier: 'g-1',
+        guardrailVersion: '7',
+        source: 'OUTPUT',
+        content: [{ text: { text: 'billing\n-\n-' } }],
+      },
+    ])
+  })
+
+  it('returns blocked at the input stage without calling the model', async () => {
+    guardrail('INPUT', 1, true)
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(result.statusCode).toBe(200)
+    expect(body(result)).toEqual({ mode: 'blocked', stage: 'input', runsLeft: 47 })
+    expect(bedrock.commandCalls(ConverseCommand)).toHaveLength(0)
+  })
+
+  it('returns blocked at the output stage with no model text', async () => {
+    guardrail('INPUT', 1)
+    guardrail('OUTPUT', 1, true)
+    bedrock.on(ConverseCommand).resolves(toolReply(['billing', 'account', 'billing']))
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(body(result)).toEqual({ mode: 'blocked', stage: 'output', runsLeft: 47 })
+    expect(result.body).not.toContain('account')
+    expect(result.body).not.toContain('Sorry')
+  })
+
+  it('logs live metadata only', async () => {
+    guardrail('INPUT', 2)
+    guardrail('OUTPUT', 1)
+    bedrock.on(ConverseCommand).resolves(toolReply(['billing', 'account', 'billing']))
+
+    await setup()(event('/api/lab/race', raceBody))
+
+    expect(logLines()).toEqual([
+      {
+        event: 'lab_request',
+        route: 'race',
+        outcome: 'live',
+        inputTokens: 400,
+        outputTokens: 60,
+        guardrailUnits: 3,
+        ms: 70,
+      },
+    ])
+    const out = written.join('')
+    for (const text of ['Card charged twice', 'billing', 'account'])
+      expect(out).not.toContain(text)
+  })
+})
+
+describe('lab handler live argue', () => {
+  it('returns the model text with cost and tokens after two guardrail calls', async () => {
+    guardrail('INPUT', 1)
+    guardrail('OUTPUT', 1)
+    bedrock.on(ConverseCommand).resolves(textReply(argueText))
+
+    const result = await setup()(event('/api/lab/argue', argueBody))
+
+    expect(result.statusCode).toBe(200)
+    expect(body(result)).toEqual({
+      mode: 'live',
+      runsLeft: 97,
+      result: {
+        kind: 'argue',
+        modelLabel: MODEL_LABEL,
+        pricesAsOf: PRICES_AS_OF,
+        text: argueText,
+        ms: 10,
+        inputTokens: 130,
+        outputTokens: 70,
+        guardrailUnits: 2,
+        costUsd: runCostUsd({
+          inputTokens: 130,
+          outputTokens: 70,
+          guardrailUnits: 2,
+          ms: 30,
+        }),
+      },
+    })
+    expect(guardrailInputs().map((input) => [input.source, input.content])).toEqual([
+      ['INPUT', [{ text: { text: 'Sort support emails by topic' } }]],
+      ['OUTPUT', [{ text: { text: argueText } }]],
+    ])
+    const out = written.join('')
+    expect(out).not.toContain('Sort support emails')
+    expect(out).not.toContain(argueText)
+  })
+
+  it('returns blocked at the output stage without the model text', async () => {
+    guardrail('INPUT', 1)
+    guardrail('OUTPUT', 1, true)
+    bedrock.on(ConverseCommand).resolves(textReply(argueText))
+
+    const result = await setup()(event('/api/lab/argue', argueBody))
+
+    expect(body(result)).toEqual({ mode: 'blocked', stage: 'output', runsLeft: 97 })
+  })
+})
+
+describe('lab handler live errors', () => {
+  it('treats AccessDeniedException as the brake and returns the recorded run', async () => {
+    guardrail('INPUT', 1)
+    bedrock
+      .on(ConverseCommand)
+      .rejects(new AccessDeniedException({ message: 'denied', $metadata: {} }))
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(result.statusCode).toBe(200)
+    expect(body(result)).toEqual(recordedRace('off', null))
+    expect(logLines()[0]).toMatchObject({ outcome: 'brake' })
+  })
+
+  it('returns 503 busy on ThrottlingException', async () => {
+    guardrail('INPUT', 1)
+    bedrock
+      .on(ConverseCommand)
+      .rejects(new ThrottlingException({ message: 'slow down', $metadata: {} }))
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(result.statusCode).toBe(503)
+    expect(body(result)).toEqual({ reason: 'busy' })
+  })
+
+  it.each([
+    ['empty model output', () => textReply('  ')],
+    ['an unknown failure', () => Promise.reject(new TypeError('Card charged twice'))],
+  ])('returns 500 server on %s and logs the error name only', async (_, converse) => {
+    guardrail('INPUT', 1)
+    guardrail('OUTPUT', 1)
+    bedrock.on(ConverseCommand).callsFake(converse)
+
+    const result = await setup()(event('/api/lab/argue', argueBody))
+
+    expect(result.statusCode).toBe(500)
+    expect(body(result)).toEqual({ reason: 'server' })
+    const [line] = logLines()
+    expect(line).toMatchObject({ outcome: 'error' })
+    expect(Object.keys(line ?? {}).sort()).toEqual([
+      'error',
+      'event',
+      'ms',
+      'outcome',
+      'route',
+    ])
+    expect(written.join('')).not.toContain('Card charged twice')
+    expect(written.join('')).not.toContain('empty_model_output')
+  })
+})

@@ -3,11 +3,31 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { SSMClient } from '@aws-sdk/client-ssm'
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
 
-import { BEDROCK_CLIENT, CAPS, MAX_BODY_BYTES } from '../config'
+import {
+  BEDROCK_CLIENT,
+  CAPS,
+  MAX_BODY_BYTES,
+  MODEL_LABEL,
+  PRICES_AS_OF,
+} from '../config'
+import { argueModel } from '../lab/argue'
+import { runCostUsd } from '../lab/cost'
+import { checkText } from '../lab/guardrail'
 import { createKillFlag } from '../lab/killFlag'
 import { logEvent } from '../lab/logEvent'
+import { raceModel } from '../lab/race'
 import { recordedArgue, recordedRace } from '../lab/replay'
-import type { ArgueRequest, LabResponse, RaceRequest, RecordedReason } from '../lab/types'
+import { programAnswers, scoreAnswers } from '../lab/score'
+import type {
+  ArgueRequest,
+  ArgueResult,
+  LabResponse,
+  LaneResult,
+  RaceExample,
+  RaceRequest,
+  RaceResult,
+  RecordedReason,
+} from '../lab/types'
 import { validateArgue, validateRace } from '../lab/validate'
 import { takeUnit } from '../lib/counter'
 import {
@@ -40,10 +60,18 @@ interface Reply {
   log?: Record<string, string | number>
 }
 
+interface Usage {
+  inputTokens: number
+  outputTokens: number
+  guardrailUnits: number
+}
+
+type Recorded = (reason: RecordedReason, runsLeft: number | null) => LabResponse<unknown>
+
 interface Lane<Q> {
   cap: number
   validate: (body: unknown) => Q | null
-  recorded: (reason: RecordedReason, runsLeft: number | null) => LabResponse<unknown>
+  recorded: Recorded
   run: (req: Q, runsLeft: number) => Promise<Reply>
 }
 
@@ -64,22 +92,119 @@ function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown'
 }
 
-function notImplemented(): Promise<Reply> {
-  return Promise.resolve(reply('not_implemented', 501, { reason: 'not_implemented' }))
+function serverError(error: unknown): Reply {
+  return {
+    ...reply('error', 500, { reason: 'server' }),
+    log: { error: errorName(error) },
+  }
+}
+
+function mapError(error: unknown, recorded: Recorded): Reply {
+  const name = errorName(error)
+  if (name === 'AccessDeniedException') return reply('brake', 200, recorded('off', null))
+  if (name === 'ThrottlingException')
+    return { ...reply('busy', 503, { reason: 'busy' }), log: { error: name } }
+  return serverError(error)
+}
+
+function blocked(stage: 'input' | 'output', runsLeft: number): Reply {
+  return {
+    ...reply('blocked', 200, { mode: 'blocked', stage, runsLeft }),
+    log: { stage },
+  }
+}
+
+function live(result: RaceResult | ArgueResult, runsLeft: number, usage: Usage): Reply {
+  return { ...reply('live', 200, { mode: 'live', result, runsLeft }), log: { ...usage } }
+}
+
+function raceInputText(examples: RaceExample[]): string {
+  return examples.flatMap((example) => [example.input, example.expected]).join('\n')
+}
+
+function raceOutputText(answers: string[]): string {
+  return answers.map((answer) => (answer === '' ? '-' : answer)).join('\n')
 }
 
 export function createLabHandler(deps: LabDeps) {
+  function check(source: 'INPUT' | 'OUTPUT', text: string) {
+    return checkText(deps.bedrock, { ...deps.guardrail, source, text })
+  }
+
+  function runProgram(examples: RaceExample[], expected: string[]): LaneResult {
+    const started = deps.clock()
+    const answers = programAnswers(examples)
+    const ms = deps.clock() - started
+    return { answers, ...scoreAnswers(answers, expected), ms, costUsd: 0 }
+  }
+
+  async function runRace(req: RaceRequest, runsLeft: number): Promise<Reply> {
+    const started = deps.clock()
+    const expected = req.examples.map((example) => example.expected)
+    const input = await check('INPUT', raceInputText(req.examples))
+    if (input.blocked) return blocked('input', runsLeft)
+    const run = await raceModel(deps.bedrock, req.examples, deps.clock)
+    const program = runProgram(req.examples, expected)
+    const output = await check('OUTPUT', raceOutputText(run.answers))
+    if (output.blocked) return blocked('output', runsLeft)
+    const usage = {
+      inputTokens: run.inputTokens,
+      outputTokens: run.outputTokens,
+      guardrailUnits: input.units + output.units,
+    }
+    const costUsd = runCostUsd({ ...usage, ms: deps.clock() - started })
+    const model = {
+      answers: run.answers,
+      ...scoreAnswers(run.answers, expected),
+      ms: run.ms,
+      costUsd,
+      ...usage,
+    }
+    const result: RaceResult = {
+      kind: 'race',
+      modelLabel: MODEL_LABEL,
+      pricesAsOf: PRICES_AS_OF,
+      model,
+      program,
+    }
+    return live(result, runsLeft, usage)
+  }
+
+  async function runArgue(req: ArgueRequest, runsLeft: number): Promise<Reply> {
+    const started = deps.clock()
+    const input = await check('INPUT', req.stepSummary)
+    if (input.blocked) return blocked('input', runsLeft)
+    const run = await argueModel(deps.bedrock, req, deps.clock)
+    const output = await check('OUTPUT', run.text)
+    if (output.blocked) return blocked('output', runsLeft)
+    const usage = {
+      inputTokens: run.inputTokens,
+      outputTokens: run.outputTokens,
+      guardrailUnits: input.units + output.units,
+    }
+    const result: ArgueResult = {
+      kind: 'argue',
+      modelLabel: MODEL_LABEL,
+      pricesAsOf: PRICES_AS_OF,
+      text: run.text,
+      ms: run.ms,
+      ...usage,
+      costUsd: runCostUsd({ ...usage, ms: deps.clock() - started }),
+    }
+    return live(result, runsLeft, usage)
+  }
+
   const race: Lane<RaceRequest> = {
     cap: CAPS.raceDaily,
     validate: validateRace,
     recorded: recordedRace,
-    run: notImplemented,
+    run: runRace,
   }
   const argue: Lane<ArgueRequest> = {
     cap: CAPS.argueDaily,
     validate: validateArgue,
     recorded: recordedArgue,
-    run: notImplemented,
+    run: runArgue,
   }
 
   function takeDailyUnit(kind: Kind, cap: number) {
@@ -100,7 +225,11 @@ export function createLabHandler(deps: LabDeps) {
     if (req === null) return reply('invalid', 400, { reason: 'validation' })
     const unit = await takeDailyUnit(kind, lane.cap)
     if (!unit.ok) return reply('cap', 200, lane.recorded('cap', 0))
-    return lane.run(req, unit.remaining)
+    try {
+      return await lane.run(req, unit.remaining)
+    } catch (error) {
+      return mapError(error, lane.recorded)
+    }
   }
 
   async function handle(kind: Kind | null, event: LabEvent): Promise<Reply> {
@@ -112,10 +241,7 @@ export function createLabHandler(deps: LabDeps) {
         ? await gate(kind, race, event)
         : await gate(kind, argue, event)
     } catch (error) {
-      return {
-        ...reply('error', 500, { reason: 'server' }),
-        log: { error: errorName(error) },
-      }
+      return serverError(error)
     }
   }
 

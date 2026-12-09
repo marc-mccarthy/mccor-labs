@@ -100,6 +100,14 @@ function serverError(error: unknown): Reply {
   }
 }
 
+const BUSY_ERRORS = new Set([
+  'ThrottlingException',
+  'AbortError',
+  'TimeoutError',
+  'ServiceUnavailableException',
+  'ModelNotReadyException',
+])
+
 function busy(name: string): Reply {
   return { ...reply('busy', 503, { reason: 'busy' }), log: { error: name } }
 }
@@ -112,7 +120,7 @@ function gateError(error: unknown): Reply {
 function mapError(error: unknown, recorded: Recorded): Reply {
   const name = errorName(error)
   if (name === 'AccessDeniedException') return reply('brake', 200, recorded('off', null))
-  if (name === 'ThrottlingException' || name === 'AbortError') return busy(name)
+  if (BUSY_ERRORS.has(name)) return busy(name)
   return serverError(error)
 }
 

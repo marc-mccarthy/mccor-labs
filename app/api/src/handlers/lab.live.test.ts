@@ -3,6 +3,9 @@ import {
   ApplyGuardrailCommand,
   BedrockRuntimeClient,
   ConverseCommand,
+  InternalServerException,
+  ModelNotReadyException,
+  ServiceUnavailableException,
   ThrottlingException,
 } from '@aws-sdk/client-bedrock-runtime'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
@@ -355,6 +358,47 @@ describe('lab handler live errors', () => {
 
     expect(result.statusCode).toBe(503)
     expect(body(result)).toEqual({ reason: 'busy' })
+  })
+
+  it.each([
+    [
+      'ServiceUnavailableException',
+      () => new ServiceUnavailableException({ message: 'down', $metadata: {} }),
+    ],
+    [
+      'ModelNotReadyException',
+      () => new ModelNotReadyException({ message: 'warming', $metadata: {} }),
+    ],
+    [
+      'TimeoutError',
+      () => Object.assign(new Error('timed out'), { name: 'TimeoutError' }),
+    ],
+  ])('returns 503 busy on %s and logs its name', async (name, error) => {
+    guardrail('INPUT', 1)
+    bedrock.on(ConverseCommand).rejects(error())
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(result.statusCode).toBe(503)
+    expect(body(result)).toEqual({ reason: 'busy' })
+    expect(logLines()).toEqual([
+      expect.objectContaining({ route: 'race', outcome: 'busy', error: name }),
+    ])
+  })
+
+  it('returns 500 server on InternalServerException', async () => {
+    guardrail('INPUT', 1)
+    bedrock
+      .on(ConverseCommand)
+      .rejects(new InternalServerException({ message: 'oops', $metadata: {} }))
+
+    const result = await setup()(event('/api/lab/race', raceBody))
+
+    expect(result.statusCode).toBe(500)
+    expect(body(result)).toEqual({ reason: 'server' })
+    expect(logLines()).toEqual([
+      expect.objectContaining({ outcome: 'error', error: 'InternalServerException' }),
+    ])
   })
 
   it.each([

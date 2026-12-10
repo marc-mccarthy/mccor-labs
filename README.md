@@ -226,7 +226,11 @@ pnpm -F web test:e2e:smoke     # the @smoke subset, which is what pre-push runs
 ```
 
 Those run **Chromium headless** (the Desktop Chrome device), and only Chromium
--- it is the one engine the Playwright config declares. The `budgets` project
+-- it is the one engine the Playwright config declares. The `chromium` project
+runs with WebGL off, so pages show each scene's static fallback: CI has no GPU,
+and drawing the 3D scenes in software starves the page. Only tests tagged
+`@scene` run with WebGL on, in the `scenes` project; tag a test `@scene` when it
+needs a scene to render. The `budgets` project
 (`budgets.spec.ts`, in the full suite but not the smoke subset) runs on the
 Google Chrome channel instead. On a fresh machine, install both first:
 

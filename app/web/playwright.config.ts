@@ -15,15 +15,22 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-webgl'] } },
+      testIgnore: /budgets\.spec\.ts/,
+      grepInvert: /@scene/,
+    },
+    {
+      name: 'scenes',
       use: { ...devices['Desktop Chrome'] },
       testIgnore: /budgets\.spec\.ts/,
+      grep: /@scene/,
     },
     {
       name: 'budgets',
       testMatch: /budgets\.spec\.ts/,
       fullyParallel: false,
       workers: 1,
-      dependencies: ['chromium'],
+      dependencies: ['chromium', 'scenes'],
     },
   ],
   webServer: {

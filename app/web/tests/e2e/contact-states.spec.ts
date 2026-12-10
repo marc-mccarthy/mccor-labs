@@ -356,6 +356,10 @@ function axeMatrix(width: number) {
   for (const motion of ['reduce', 'no-preference'] as const) {
     test.describe(motion, () => {
       test.use({ contextOptions: { reducedMotion: motion } })
+      test.slow(
+        motion === 'no-preference',
+        'the beam scene renders in software on CI and axe runs beside it',
+      )
       for (const state of STATES) {
         test(`contact state ${state.name} passes axe at ${String(width)} ${motion}`, async ({
           page,

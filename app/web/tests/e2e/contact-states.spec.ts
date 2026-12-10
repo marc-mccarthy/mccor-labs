@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type Route } from '@playwright/test'
 
+import { MOTION_STORAGE_KEY } from '@/components/motion/MotionPauseProvider'
 import { contactLabCopy } from '@/content/lab/copy'
 import { EMPTY_ANSWERS, QUESTION_KEYS, classifyStep } from '@/content/lab/rubric'
 import { nav } from '@/content/nav'
@@ -373,9 +374,9 @@ test.describe('live form', () => {
 
   test.beforeEach(async ({ page, contextOptions }) => {
     if (contextOptions.reducedMotion !== undefined) return
-    await page.addInitScript(() => {
-      window.localStorage.setItem('mccor-motion', 'paused')
-    })
+    await page.addInitScript((key) => {
+      window.localStorage.setItem(key, 'paused')
+    }, MOTION_STORAGE_KEY)
   })
 
   test.describe('at 1440', () => {
@@ -884,22 +885,24 @@ test.describe('live form', () => {
     })
   })
 
-  test('sent signature is static under reduced motion', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page)
-    await submitWith(page, reply(200, { reference: REFERENCE }))
-    await expect(page.locator('[data-receipt-reference]')).toBeVisible()
-    expect(await liveAnimations(page)).toEqual([])
-    const tick = page.locator('[data-receipt-tick]')
-    expect(await tick.evaluate((node) => getComputedStyle(node).transform)).toBe('none')
-  })
+  test.describe('sent under reduced motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-  test('sent toast is static under reduced motion', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page)
-    await submitWith(page, reply(200, { reference: REFERENCE }))
-    await expect(page.getByText(ui.contactToastSent)).toBeVisible()
-    expect(await liveAnimations(page)).toEqual([])
+    test('sent signature is static under reduced motion', async ({ page }) => {
+      await open(page)
+      await submitWith(page, reply(200, { reference: REFERENCE }))
+      await expect(page.locator('[data-receipt-reference]')).toBeVisible()
+      expect(await liveAnimations(page)).toEqual([])
+      const tick = page.locator('[data-receipt-tick]')
+      expect(await tick.evaluate((node) => getComputedStyle(node).transform)).toBe('none')
+    })
+
+    test('sent toast is static under reduced motion', async ({ page }) => {
+      await open(page)
+      await submitWith(page, reply(200, { reference: REFERENCE }))
+      await expect(page.getByText(ui.contactToastSent)).toBeVisible()
+      expect(await liveAnimations(page)).toEqual([])
+    })
   })
 
   test.describe('receipt at 390', () => {

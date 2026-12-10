@@ -106,20 +106,24 @@ test.describe('scene frame cost', () => {
   test.describe('reduced motion', () => {
     test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-    test('runs no active scenes and records no stats', async ({ page }) => {
-      await page.addInitScript(() => {
-        Reflect.set(window, '__sceneStats', {})
-      })
-      await page.goto('/', { waitUntil: 'load' })
-      for (let i = 0; i < 6; i += 1) {
-        await page.mouse.wheel(0, 900)
-        await page.waitForTimeout(200)
-      }
-      await expect(page.locator('[data-scene-status="active"]')).toHaveCount(0)
-      const keys = await page.evaluate(() =>
-        Object.keys(Reflect.get(window, '__sceneStats') as object),
-      )
-      expect(keys).toEqual([])
-    })
+    test(
+      'runs no active scenes and records no stats',
+      { tag: '@scene' },
+      async ({ page }) => {
+        await page.addInitScript(() => {
+          Reflect.set(window, '__sceneStats', {})
+        })
+        await page.goto('/', { waitUntil: 'load' })
+        for (let i = 0; i < 6; i += 1) {
+          await page.mouse.wheel(0, 900)
+          await page.waitForTimeout(200)
+        }
+        await expect(page.locator('[data-scene-status="active"]')).toHaveCount(0)
+        const keys = await page.evaluate(() =>
+          Object.keys(Reflect.get(window, '__sceneStats') as object),
+        )
+        expect(keys).toEqual([])
+      },
+    )
   })
 })

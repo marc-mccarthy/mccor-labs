@@ -85,14 +85,18 @@ test.describe('/contact/ beam', () => {
     },
   )
 
-  test('mounts no scene and fetches no three at 390', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    const threeRequests = trackThreeRequests(page)
-    await page.goto('/contact/', { waitUntil: 'load' })
-    await expect(page.locator('h1')).toBeVisible()
-    await page.waitForTimeout(3000)
-    await expect(page.locator('[data-scene-status]')).toHaveCount(0)
-    await expect(page.locator('canvas')).toHaveCount(0)
-    expect(await threeRequests()).toEqual([])
-  })
+  test(
+    'mounts no scene and fetches no three at 390',
+    { tag: '@scene' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const threeRequests = trackThreeRequests(page)
+      await page.goto('/contact/', { waitUntil: 'load' })
+      await expect(page.locator('h1')).toBeVisible()
+      await page.waitForTimeout(3000)
+      await expect(page.locator('[data-scene-status]')).toHaveCount(0)
+      await expect(page.locator('canvas')).toHaveCount(0)
+      expect(await threeRequests()).toEqual([])
+    },
+  )
 })

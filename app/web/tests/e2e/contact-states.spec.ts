@@ -371,6 +371,13 @@ function axeMatrix(width: number) {
 test.describe('live form', () => {
   test.skip(!builtWithEndpoint(), 'needs a build with the contact endpoint')
 
+  test.beforeEach(async ({ page, contextOptions }) => {
+    if (contextOptions.reducedMotion !== undefined) return
+    await page.addInitScript(() => {
+      window.localStorage.setItem('mccor-motion', 'paused')
+    })
+  })
+
   test.describe('at 1440', () => {
     test.use({ viewport: { width: 1440, height: 900 } })
     axeMatrix(1440)
@@ -654,25 +661,29 @@ test.describe('live form', () => {
     })
   })
 
-  test('sending state is busy and read-only', async ({ page }) => {
-    await open(page)
-    const pending = gated()
-    mock.release = pending.release
-    await submitWith(page, pending.responder)
-    const form = page.locator('form')
-    await expect(form).toHaveAttribute('aria-busy', 'true')
-    await expect(page.locator('#name')).toHaveJSProperty('readOnly', true)
-    await expect(page.locator('#budget')).toHaveJSProperty('disabled', false)
-    const opacity = await page
-      .getByRole('button', { name: ui.formSending })
-      .evaluate((node) => getComputedStyle(node).opacity)
-    expect(opacity).toBe('1')
-    await expect.poll(() => sweepCount(page)).toBe(1)
-    pending.release()
-    await expect(form).toHaveAttribute('data-status', 'sent')
-    await expect(form).toHaveAttribute('aria-busy', 'false')
-    await expect(page.locator('[data-send-track]')).toHaveCount(0)
-    await expect.poll(() => sweepCount(page)).toBe(0)
+  test.describe('sending with motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+
+    test('sending state is busy and read-only', async ({ page }) => {
+      await open(page)
+      const pending = gated()
+      mock.release = pending.release
+      await submitWith(page, pending.responder)
+      const form = page.locator('form')
+      await expect(form).toHaveAttribute('aria-busy', 'true')
+      await expect(page.locator('#name')).toHaveJSProperty('readOnly', true)
+      await expect(page.locator('#budget')).toHaveJSProperty('disabled', false)
+      const opacity = await page
+        .getByRole('button', { name: ui.formSending })
+        .evaluate((node) => getComputedStyle(node).opacity)
+      expect(opacity).toBe('1')
+      await expect.poll(() => sweepCount(page)).toBe(1)
+      pending.release()
+      await expect(form).toHaveAttribute('data-status', 'sent')
+      await expect(form).toHaveAttribute('aria-busy', 'false')
+      await expect(page.locator('[data-send-track]')).toHaveCount(0)
+      await expect.poll(() => sweepCount(page)).toBe(0)
+    })
   })
 
   test('server errors are tiered', async ({ page }) => {

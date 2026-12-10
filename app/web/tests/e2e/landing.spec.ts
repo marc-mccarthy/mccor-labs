@@ -210,6 +210,9 @@ test.describe('service cards', () => {
   }) => {
     await atViewport(page, 1440, 900)
     await gotoQuiet(page, '/')
+    await page.waitForFunction(
+      () => document.querySelector('[data-reveal="pending"]') === null,
+    )
     const card = page.locator('[data-service]').first()
     const link = card.getByRole('link')
     await card.scrollIntoViewIfNeeded()

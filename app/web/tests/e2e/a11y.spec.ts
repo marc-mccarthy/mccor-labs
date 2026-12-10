@@ -72,12 +72,14 @@ test('every diagram has an accessible description', async ({ page }) => {
   expect(diagrams).toBeGreaterThanOrEqual(3)
 })
 
-test('the 3D pipeline canvas is hidden from assistive tech and the SVG is described', async ({
-  page,
-}) => {
-  await page.goto('/')
-  const scene = page.locator('[aria-hidden="true"]:has([data-scene-status])')
-  await expect(scene).not.toHaveCount(0)
-  expect(await scene.locator('[role="img"], title, desc').count()).toBe(0)
-  await expect(page.locator('svg[role="img"] > desc').first()).not.toBeEmpty()
-})
+test(
+  'the 3D pipeline canvas is hidden from assistive tech and the SVG is described',
+  { tag: '@scene' },
+  async ({ page }) => {
+    await page.goto('/')
+    const scene = page.locator('[aria-hidden="true"]:has([data-scene-status])')
+    await expect(scene).not.toHaveCount(0)
+    expect(await scene.locator('[role="img"], title, desc').count()).toBe(0)
+    await expect(page.locator('svg[role="img"] > desc').first()).not.toBeEmpty()
+  },
+)

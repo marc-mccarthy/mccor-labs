@@ -63,7 +63,7 @@ test.describe('motion pause', () => {
         [...document.querySelectorAll('video')].filter((video) => !video.paused).length,
     )
 
-  test('motion pause stops scenes and video', async ({ page }) => {
+  test('motion pause stops scenes and video', { tag: '@scene' }, async ({ page }) => {
     await atViewport(page, 1440, 900)
     await page.goto('/', { waitUntil: 'load' })
     const hero = page.locator('section video').first()

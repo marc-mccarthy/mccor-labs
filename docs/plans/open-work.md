@@ -396,7 +396,7 @@ From the panel document section 3.7, with Nova and Guardrails prices verified.
 
 ### Testing and quality gates
 
-Every task runs `pnpm -F web exec tsc --noEmit`, `pnpm -F web lint` and `pnpm -F web test:run`; `app/api` tasks run the same three for that package; infra tasks run `terraform fmt -check`, `terraform validate`, tflint and trivy as in `ci.yml`. Phase gates add the Playwright chromium project, axe and budgets. Handlers are unit-tested with `aws-sdk-client-mock`; no test calls real AWS.
+Every task runs `pnpm -F web exec tsc --noEmit`, `pnpm -F web lint` and `pnpm -F web test:run`; `app/api` tasks run the same three for that package; infra tasks run `terraform fmt -check`, `terraform validate`, tflint and trivy as in `ci.yml`. Phase gates add the Playwright chromium and scenes projects, axe and budgets. Handlers are unit-tested with `aws-sdk-client-mock`; no test calls real AWS.
 
 ### Dependencies and order
 

@@ -53,11 +53,15 @@ test.describe('in motion mode', () => {
 test.describe('under reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-  test('pipeline stages light as the packet passes', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-    await expect.poll(() => passedStages(page)).toBe(STAGES)
-    expect(await descriptorOpacities(page)).toEqual(Array(STAGES).fill('1'))
-    await expect(pipelineSection(page).locator('canvas')).toHaveCount(0)
-  })
+  test(
+    'pipeline stages light as the packet passes',
+    { tag: '@scene' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/')
+      await expect.poll(() => passedStages(page)).toBe(STAGES)
+      expect(await descriptorOpacities(page)).toEqual(Array(STAGES).fill('1'))
+      await expect(pipelineSection(page).locator('canvas')).toHaveCount(0)
+    },
+  )
 })

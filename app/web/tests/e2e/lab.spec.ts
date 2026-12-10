@@ -303,20 +303,22 @@ test.describe('lab by keyboard at 390 px', () => {
   })
 })
 
-test('/lab/should-this-be-ai/ never fetches three.js or a scene while in use', async ({
-  page,
-}) => {
-  const three = trackThreeRequests(page)
-  const scenes = trackSceneRequests(page)
-  await page.goto(PATH, { waitUntil: 'load' })
-  await page
-    .getByRole('button', {
-      name: fillTemplate(presetsCopy.load, { preset: presets[0]!.title }),
-    })
-    .click()
-  await page.mouse.wheel(0, 4000)
-  await page.waitForTimeout(1000)
-  expect(await three()).toEqual([])
-  expect(await scenes()).toEqual([])
-  await expect(page.locator('canvas')).toHaveCount(0)
-})
+test(
+  '/lab/should-this-be-ai/ never fetches three.js or a scene while in use',
+  { tag: '@scene' },
+  async ({ page }) => {
+    const three = trackThreeRequests(page)
+    const scenes = trackSceneRequests(page)
+    await page.goto(PATH, { waitUntil: 'load' })
+    await page
+      .getByRole('button', {
+        name: fillTemplate(presetsCopy.load, { preset: presets[0]!.title }),
+      })
+      .click()
+    await page.mouse.wheel(0, 4000)
+    await page.waitForTimeout(1000)
+    expect(await three()).toEqual([])
+    expect(await scenes()).toEqual([])
+    await expect(page.locator('canvas')).toHaveCount(0)
+  },
+)

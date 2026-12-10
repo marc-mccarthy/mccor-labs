@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type Route } from '@playwright/test'
 
+import { MOTION_STORAGE_KEY } from '@/components/motion/MotionPauseProvider'
 import { contactLabCopy } from '@/content/lab/copy'
 import { EMPTY_ANSWERS, QUESTION_KEYS, classifyStep } from '@/content/lab/rubric'
 import { nav } from '@/content/nav'
@@ -355,6 +356,10 @@ function axeMatrix(width: number) {
   for (const motion of ['reduce', 'no-preference'] as const) {
     test.describe(motion, () => {
       test.use({ contextOptions: { reducedMotion: motion } })
+      test.slow(
+        motion === 'no-preference',
+        'the beam scene renders in software on CI and axe runs beside it',
+      )
       for (const state of STATES) {
         test(`contact state ${state.name} passes axe at ${String(width)} ${motion}`, async ({
           page,
@@ -370,6 +375,13 @@ function axeMatrix(width: number) {
 
 test.describe('live form', () => {
   test.skip(!builtWithEndpoint(), 'needs a build with the contact endpoint')
+
+  test.beforeEach(async ({ page, contextOptions }) => {
+    if (contextOptions.reducedMotion !== undefined) return
+    await page.addInitScript((key) => {
+      window.localStorage.setItem(key, 'paused')
+    }, MOTION_STORAGE_KEY)
+  })
 
   test.describe('at 1440', () => {
     test.use({ viewport: { width: 1440, height: 900 } })
@@ -654,25 +666,29 @@ test.describe('live form', () => {
     })
   })
 
-  test('sending state is busy and read-only', async ({ page }) => {
-    await open(page)
-    const pending = gated()
-    mock.release = pending.release
-    await submitWith(page, pending.responder)
-    const form = page.locator('form')
-    await expect(form).toHaveAttribute('aria-busy', 'true')
-    await expect(page.locator('#name')).toHaveJSProperty('readOnly', true)
-    await expect(page.locator('#budget')).toHaveJSProperty('disabled', false)
-    const opacity = await page
-      .getByRole('button', { name: ui.formSending })
-      .evaluate((node) => getComputedStyle(node).opacity)
-    expect(opacity).toBe('1')
-    await expect.poll(() => sweepCount(page)).toBe(1)
-    pending.release()
-    await expect(form).toHaveAttribute('data-status', 'sent')
-    await expect(form).toHaveAttribute('aria-busy', 'false')
-    await expect(page.locator('[data-send-track]')).toHaveCount(0)
-    await expect.poll(() => sweepCount(page)).toBe(0)
+  test.describe('sending with motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+
+    test('sending state is busy and read-only', async ({ page }) => {
+      await open(page)
+      const pending = gated()
+      mock.release = pending.release
+      await submitWith(page, pending.responder)
+      const form = page.locator('form')
+      await expect(form).toHaveAttribute('aria-busy', 'true')
+      await expect(page.locator('#name')).toHaveJSProperty('readOnly', true)
+      await expect(page.locator('#budget')).toHaveJSProperty('disabled', false)
+      const opacity = await page
+        .getByRole('button', { name: ui.formSending })
+        .evaluate((node) => getComputedStyle(node).opacity)
+      expect(opacity).toBe('1')
+      await expect.poll(() => sweepCount(page)).toBe(1)
+      pending.release()
+      await expect(form).toHaveAttribute('data-status', 'sent')
+      await expect(form).toHaveAttribute('aria-busy', 'false')
+      await expect(page.locator('[data-send-track]')).toHaveCount(0)
+      await expect.poll(() => sweepCount(page)).toBe(0)
+    })
   })
 
   test('server errors are tiered', async ({ page }) => {
@@ -873,22 +889,24 @@ test.describe('live form', () => {
     })
   })
 
-  test('sent signature is static under reduced motion', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page)
-    await submitWith(page, reply(200, { reference: REFERENCE }))
-    await expect(page.locator('[data-receipt-reference]')).toBeVisible()
-    expect(await liveAnimations(page)).toEqual([])
-    const tick = page.locator('[data-receipt-tick]')
-    expect(await tick.evaluate((node) => getComputedStyle(node).transform)).toBe('none')
-  })
+  test.describe('sent under reduced motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-  test('sent toast is static under reduced motion', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page)
-    await submitWith(page, reply(200, { reference: REFERENCE }))
-    await expect(page.getByText(ui.contactToastSent)).toBeVisible()
-    expect(await liveAnimations(page)).toEqual([])
+    test('sent signature is static under reduced motion', async ({ page }) => {
+      await open(page)
+      await submitWith(page, reply(200, { reference: REFERENCE }))
+      await expect(page.locator('[data-receipt-reference]')).toBeVisible()
+      expect(await liveAnimations(page)).toEqual([])
+      const tick = page.locator('[data-receipt-tick]')
+      expect(await tick.evaluate((node) => getComputedStyle(node).transform)).toBe('none')
+    })
+
+    test('sent toast is static under reduced motion', async ({ page }) => {
+      await open(page)
+      await submitWith(page, reply(200, { reference: REFERENCE }))
+      await expect(page.getByText(ui.contactToastSent)).toBeVisible()
+      expect(await liveAnimations(page)).toEqual([])
+    })
   })
 
   test.describe('receipt at 390', () => {

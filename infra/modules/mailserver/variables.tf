@@ -43,7 +43,7 @@ variable "verify_txt" {
   type        = string
 }
 
-variable "alert_email" {
-  description = "Where alarm notifications are sent"
+variable "alarm_topic_arn" {
+  description = "SNS topic the bounce-rate alarm publishes to"
   type        = string
 }

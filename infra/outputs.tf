@@ -25,5 +25,5 @@ output "name_servers" {
 
 output "alerts_topic_arn" {
   description = "SNS topic the alarms publish to. The email subscription must be confirmed before anything alerts."
-  value       = one(module.mailserver[*].alerts_topic_arn)
+  value       = one(aws_sns_topic.alerts[*].arn)
 }

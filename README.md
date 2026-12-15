@@ -23,9 +23,9 @@ infra/
   publish-guard.sh               <- vets the build output before publish uploads it
   destroy-allowlist.txt          <- resources CI's plan guard lets a plan delete or replace
   backend.tf                     <- S3 state backend for the main stack
-  main.tf, dns.tf, iam.tf, variables.tf, outputs.tf
+  main.tf, dns.tf, iam.tf, alerts.tf, evals.tf, variables.tf, outputs.tf
   bootstrap/                     <- applied by hand once: state bucket, delegation set, CI role, budget, registered domain
-  modules/                       <- static_site, certificate, lab_api, mailserver (mail DNS, SES identity, alerts topic)
+  modules/                       <- static_site, certificate, lab_api, mailserver (mail DNS, SES identity)
                                     (static_site, lab_api and mailserver carry their own tests/)
   tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
 app/

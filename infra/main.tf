@@ -19,9 +19,17 @@ provider "aws" {
 }
 
 locals {
-  has_domain = var.DOMAIN_NAME != ""
-  hostnames  = [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"]
-  site_url   = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
+  has_domain  = var.DOMAIN_NAME != ""
+  manage_zone = local.has_domain && var.ROUTE53_ZONE_NAME == ""
+  zone_name   = local.manage_zone ? var.DOMAIN_NAME : var.ROUTE53_ZONE_NAME
+  zone_id     = local.manage_zone ? aws_route53_zone.this[0].zone_id : one(data.aws_route53_zone.parent[*].zone_id)
+  hostnames   = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
+  site_url    = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
+  branch      = var.ENV == "dev" ? "develop" : "main"
+  with_evals  = local.has_domain && var.ENV == "prod"
+  ses_identity_arn = (local.manage_zone
+    ? one(module.mailserver[*].ses_identity_arn)
+  : "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/${local.zone_name}")
 }
 
 data "aws_caller_identity" "current" {}
@@ -29,18 +37,18 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 module "mailserver" {
-  count  = local.has_domain ? 1 : 0
+  count  = local.manage_zone ? 1 : 0
   source = "./modules/mailserver"
 
-  name          = var.NAME
-  domain_name   = var.DOMAIN_NAME
-  zone_id       = aws_route53_zone.this[0].zone_id
-  admin_mailbox = var.ADMIN_MAILBOX
-  alert_email   = var.ALERT_EMAIL
-  mx            = var.MAIL_MX
-  spf_include   = var.MAIL_SPF_INCLUDE
-  cnames        = var.MAIL_CNAMES
-  verify_txt    = var.MAIL_VERIFY_TXT
+  name            = var.NAME
+  domain_name     = var.DOMAIN_NAME
+  zone_id         = local.zone_id
+  admin_mailbox   = var.ADMIN_MAILBOX
+  alarm_topic_arn = aws_sns_topic.alerts[0].arn
+  mx              = var.MAIL_MX
+  spf_include     = var.MAIL_SPF_INCLUDE
+  cnames          = var.MAIL_CNAMES
+  verify_txt      = var.MAIL_VERIFY_TXT
 }
 
 module "certificate" {
@@ -48,7 +56,7 @@ module "certificate" {
   source            = "./modules/certificate"
   domain_name       = var.DOMAIN_NAME
   alternative_names = slice(local.hostnames, 1, length(local.hostnames))
-  zone_id           = aws_route53_zone.this[0].zone_id
+  zone_id           = local.zone_id
 }
 
 module "lab_api" {
@@ -57,11 +65,11 @@ module "lab_api" {
 
   name                     = var.NAME
   package_dir              = "${path.module}/../app/api/dist"
-  ses_identity_arn         = module.mailserver[0].ses_identity_arn
-  contact_from             = "website@${var.DOMAIN_NAME}"
-  contact_to               = "${var.ADMIN_MAILBOX}@${var.DOMAIN_NAME}"
+  ses_identity_arn         = local.ses_identity_arn
+  contact_from             = "website@${local.zone_name}"
+  contact_to               = "${var.ADMIN_MAILBOX}@${local.zone_name}"
   alert_email              = var.ALERT_EMAIL
-  alarm_topic_arn          = module.mailserver[0].alerts_topic_arn
+  alarm_topic_arn          = aws_sns_topic.alerts[0].arn
   brake_extra_roles        = { for role in aws_iam_role.evals : "evals" => { name = role.name, arn = role.arn } }
   lab_reserved_concurrency = -1
 }

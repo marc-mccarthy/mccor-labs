@@ -5,15 +5,15 @@ mock_provider "aws" {
 }
 
 variables {
-  name          = "t"
-  domain_name   = "example.com"
-  zone_id       = "Z1"
-  admin_mailbox = "marcm"
-  alert_email   = "ops@example.net"
-  mx            = { "mx.example.net" = 50 }
-  spf_include   = "_spf.example.net"
-  cnames        = { "key1._domainkey" = "key1.dkim.example.net" }
-  verify_txt    = "example_ownership_proof=abc123"
+  name            = "t"
+  domain_name     = "example.com"
+  zone_id         = "Z1"
+  admin_mailbox   = "marcm"
+  alarm_topic_arn = "arn:aws:sns:us-east-1:111111111111:t-mail-alerts"
+  mx              = { "mx.example.net" = 50 }
+  spf_include     = "_spf.example.net"
+  cnames          = { "key1._domainkey" = "key1.dkim.example.net" }
+  verify_txt      = "example_ownership_proof=abc123"
 }
 
 run "hosted_mail_records" {
@@ -103,7 +103,7 @@ run "site_sending_kept" {
   }
 
   assert {
-    condition     = aws_sns_topic.alerts.name == "t-mail-alerts" && aws_cloudwatch_metric_alarm.bounces.alarm_name == "t-mail-ses-bounce-rate"
-    error_message = "The alerts topic and the SES bounce alarm must keep their names, so nothing is re-created."
+    condition     = aws_cloudwatch_metric_alarm.bounces.alarm_name == "t-mail-ses-bounce-rate" && aws_cloudwatch_metric_alarm.bounces.alarm_actions == toset(["arn:aws:sns:us-east-1:111111111111:t-mail-alerts"])
+    error_message = "The SES bounce alarm must keep its name and publish to the topic it is given."
   }
 }

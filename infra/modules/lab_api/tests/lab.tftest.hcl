@@ -44,7 +44,7 @@ override_resource {
 override_resource {
   target          = aws_ssm_parameter.lab_enabled
   override_during = plan
-  values          = { arn = "arn:aws:ssm:us-east-1:111111111111:parameter/mccorlabs/labs/should-this-be-ai/enabled" }
+  values          = { arn = "arn:aws:ssm:us-east-1:111111111111:parameter/t/labs/should-this-be-ai/enabled" }
 }
 
 override_resource {
@@ -125,7 +125,7 @@ run "kill_flag_and_logs" {
   command = plan
 
   assert {
-    condition     = aws_ssm_parameter.lab_enabled.name == "/mccorlabs/labs/should-this-be-ai/enabled" && aws_ssm_parameter.lab_enabled.value == "false"
+    condition     = aws_ssm_parameter.lab_enabled.name == "/t/labs/should-this-be-ai/enabled" && aws_ssm_parameter.lab_enabled.value == "false"
     error_message = "The kill flag must start off at the fixed parameter name."
   }
 
@@ -199,7 +199,7 @@ run "lab_policy" {
   assert {
     condition = anytrue([
       for s in local.lab_policy.Statement :
-      s.Action == ["ssm:GetParameter"] && s.Resource == ["arn:aws:ssm:us-east-1:111111111111:parameter/mccorlabs/labs/should-this-be-ai/enabled"]
+      s.Action == ["ssm:GetParameter"] && s.Resource == ["arn:aws:ssm:us-east-1:111111111111:parameter/t/labs/should-this-be-ai/enabled"]
     ])
     error_message = "GetParameter must reach the kill flag only."
   }
@@ -351,7 +351,7 @@ run "lab_function" {
   }
 
   assert {
-    condition     = tolist(keys(aws_lambda_function.lab.environment[0].variables)) == tolist(["GUARDRAIL_ID", "GUARDRAIL_VERSION", "LAB_FLAG_PARAM", "TABLE_NAME"]) && aws_lambda_function.lab.environment[0].variables["TABLE_NAME"] == "t-lab" && aws_lambda_function.lab.environment[0].variables["LAB_FLAG_PARAM"] == "/mccorlabs/labs/should-this-be-ai/enabled"
+    condition     = tolist(keys(aws_lambda_function.lab.environment[0].variables)) == tolist(["GUARDRAIL_ID", "GUARDRAIL_VERSION", "LAB_FLAG_PARAM", "TABLE_NAME"]) && aws_lambda_function.lab.environment[0].variables["TABLE_NAME"] == "t-lab" && aws_lambda_function.lab.environment[0].variables["LAB_FLAG_PARAM"] == "/t/labs/should-this-be-ai/enabled"
     error_message = "The lab Lambda must get exactly the four env vars handlers/lab.ts requires."
   }
 

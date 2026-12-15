@@ -49,7 +49,7 @@ override_resource {
 override_resource {
   target          = aws_ssm_parameter.lab_enabled
   override_during = plan
-  values          = { arn = "arn:aws:ssm:us-east-1:111111111111:parameter/mccorlabs/labs/should-this-be-ai/enabled" }
+  values          = { arn = "arn:aws:ssm:us-east-1:111111111111:parameter/t/labs/should-this-be-ai/enabled" }
 }
 
 override_resource {

@@ -84,9 +84,12 @@ The same shape in every repo:
 
 Per app:
 
-- [ ] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`.
+- [x] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`. Done 2026-12-15: PR #10
+      merged to `develop`; its CI run deployed `sleeper-mcp-server-dev` and passed.
 - [ ] T2. `mndex-mcp-server`. Dev D1 `mndex-mcp-server-dev` (the deploy applies migrations) and dev
-      KV `mndex-mcp-server-dev-oauth`. Stripe stays empty on dev until Stripe is wired.
+      KV `mndex-mcp-server-dev-oauth`. Stripe stays empty on dev until Stripe is wired. The ingest
+      schedule is the `CRON_SCHEDULE` setting: hourly on live, daily on dev, so dev does not double
+      the load on the public sources (owner decision).
 - [ ] T3. `medicarepro-crm-mcp-server`, Marc's deployment. `.env.marc-dev` beside `.env.marc`, item
       `MedicarePRO CRM MCP Server Marc Dev`, its own KV, and its own Access for SaaS app whose
       redirect is the dev `/callback`. `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` use the dev address.

@@ -398,18 +398,32 @@ Empty `ROOT_DOMAIN` and redeploy. The `workers.dev` address never stopped workin
 
 ## Phase 4: remove Route 53
 
-About a week after the name server switch. Dev goes first, because Route 53 refuses to delete a
-zone that still holds dev's records.
+About a week after the name server switch. One code change removes every Route 53 resource and
+lookup from the code. It is not enough to delete the records: the dev stack's
+`data.aws_route53_zone.parent` (`infra/dns.tf:9`) would fail on the next dev plan once the zone is
+gone, and `aws_route53_record.site` and the certificate module's validation records read
+`local.zone_id`.
 
-- Dev stack: delete its Route 53 site and validation records and `data.aws_route53_zone.parent`,
-  through the allowlist. `ROUTE53_ZONE_NAME` stays as the parent zone's name, which the Cloudflare
-  lookup still uses. Apply dev before the prod change below.
-- Prod stack: delete `aws_route53_record.site`, `aws_route53_record.caa`, the certificate module's Route 53
-  `validation` records, the mail module's Route 53 records and `aws_route53_zone.this[0]`. List
-  each exact address in `infra/destroy-allowlist.txt` for this one apply.
-- Point `validation_record_fqdns` at the Cloudflare records.
-- Remove the two `zone_id` module inputs, the `name_servers` output and the root
-  `DELEGATION_SET_ID` variable (`infra/variables.tf:33-42`).
+The change goes `develop` first, then `main`. That order is required: dev's apply removes dev's
+records from the Route 53 zone, and Route 53 refuses to delete a zone that still holds them.
+
+Remove from the code:
+
+- `infra/dns.tf`: `aws_route53_zone.this`, `data.aws_route53_zone.parent`,
+  `aws_route53_record.site` and `aws_route53_record.caa`.
+- `infra/main.tf`: the `zone_id` local. `ROUTE53_ZONE_NAME` stays as the parent zone's name,
+  because `local.zone_name` and the Cloudflare lookup still use it.
+- `infra/modules/certificate/main.tf`: `aws_route53_record.validation`, and point
+  `validation_record_fqdns` at the Cloudflare records.
+- `infra/modules/mail/main.tf`: every `aws_route53_record`.
+- The `zone_id` inputs of the certificate and mail modules, the `name_servers` output
+  (`infra/outputs.tf:23`) and the root `DELEGATION_SET_ID` variable.
+
+List each destroyed address in `infra/destroy-allowlist.txt`: dev's on the `develop` apply, prod's
+(including `aws_route53_zone.this[0]`) on the `main` apply.
+
+Also in this phase:
+
 - Leave the bootstrap delegation set; it has `prevent_destroy`.
 - Update `infra/tests/*.tftest.hcl` and `README.md:79-98`.
 - After the zone exists, replace the Terraform token with one limited to the `mccorlabs.com` zone.

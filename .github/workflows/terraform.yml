@@ -6,6 +6,7 @@ on:
       - 'infra/**'
       - 'scripts/plan-guard*'
       - 'scripts/resolve-env*'
+      - 'scripts/with-env*'
       - '.github/workflows/deploy.yml'
       - 'app/api/package.json'
       - 'app/api/scripts/**'
@@ -38,6 +39,8 @@ jobs:
         run: bash scripts/plan-guard.test.sh
       - name: Resolve env test
         run: bash scripts/resolve-env.test.sh
+      - name: With env test
+        run: bash scripts/with-env.test.sh
       - name: Publish guard test
         run: bash infra/tests/publish-guard.test.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115

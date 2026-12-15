@@ -52,6 +52,21 @@ app.env                  <- settings as op:// references into 1Password
 The Route 53 zone is the _fixed_ cost. With an empty `domain_name` it is not
 created.
 
+## Mail
+
+Team mailboxes live at Purelymail ($10 a year for the whole account). Mailboxes are created there,
+not in Terraform; Terraform owns only the mail DNS records, built from the `MAIL_*` settings, so
+changing provider is a settings change. Migadu was the runner-up; it caps sending at 20 messages a
+day. AWS has no mailbox product.
+
+- SPF is `v=spf1 include:<MAIL_SPF_INCLUDE> include:amazonses.com -all`. Route 53 keeps every apex
+  TXT value in one record set, so SPF and `MAIL_VERIFY_TXT` share it.
+- A `_dmarc` entry in `MAIL_CNAMES` uses the provider's DMARC policy, which today is
+  `p=reject`. Without it the module publishes `p=quarantine` with reports to the admin mailbox. A
+  CNAME cannot share a name with a TXT, so switching replaces the record.
+- The site's own mail (contact form, digest) goes through SES. SES signs it with the domain key, so
+  it passes under `p=reject`.
+
 ## One-time setup
 
 **You need:** Terraform 1.16+, AWS CLI v2, the 1Password CLI

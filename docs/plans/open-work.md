@@ -1,6 +1,6 @@
 # Open work
 
-Created: 2026-10-17. Last update: 2026-12-09.
+Created: 2026-10-17. Last update: 2026-12-15.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -94,7 +94,7 @@ their code is the reference (map under "Live lab plan").
   header from `Content-Security-Policy-Report-Only` (`main.tf:101`) to enforced. Enforcing as written
   blocks WebAssembly (no `'wasm-unsafe-eval'`) and any off-origin fetch (`connect-src 'self'`).
 - Done: DMARC is enforced. Since 2026-12-15 it is the mail provider's policy, `p=reject`, through a
-  `_dmarc` entry in `MAIL_CNAMES` ([hosted-mailboxes.md](hosted-mailboxes.md)); site mail is
+  `_dmarc` entry in `MAIL_CNAMES` ([README](../../README.md#mail)); site mail is
   DKIM-signed by SES with the domain key, so it still passes. CAA at the apex allowing only
   `amazon.com` and `letsencrypt.org`, no wildcards (`infra/dns.tf`, test `infra/tests/dns.tftest.hcl`).
   Live after merge and deploy; check the terraform plan in the deploy run.

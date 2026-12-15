@@ -97,8 +97,8 @@ Role, policy, log group and function are repeated in `lab_api/main.tf`, `feedbac
 
 ## T6 Mail off EC2 (hosted mailboxes)
 
-Design and steps live in [hosted-mailboxes.md](hosted-mailboxes.md). The SES-forwarding design that
-stood here was dropped on 2026-12-14.
+Done on 2026-12-15: mailboxes moved to a hosted provider and the EC2 server was removed. The
+lasting design is in [README](../../README.md#mail).
 
 ## Order
 

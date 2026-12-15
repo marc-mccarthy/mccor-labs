@@ -1,6 +1,6 @@
 # App subdomains
 
-Created: 2026-12-14 · Updated: 2026-12-14
+Created: 2026-12-14 · Updated: 2026-12-15
 
 ## Goal
 
@@ -8,8 +8,7 @@ Every Cloudflare app and MCP server answers at `<worker-name>.mccorlabs.com`, wi
 `<worker-name>-dev.mccorlabs.com`. A new app is one small step. The website stays on AWS under
 this repo's Terraform.
 
-Do [hosted-mailboxes.md](hosted-mailboxes.md) first. This plan assumes the EC2 mail server is gone
-and mail runs on the hosted provider.
+The EC2 mail server is gone and mail runs on the hosted provider ([README](../../README.md#mail)).
 
 ## How well this is checked
 
@@ -132,7 +131,7 @@ resource "cloudflare_dns_record" "validation" {
 }
 ```
 
-In the mail module, from the same variables [hosted-mailboxes.md](hosted-mailboxes.md) defines:
+In the mail module, from the same `MAIL_*` variables ([README](../../README.md#mail)):
 
 ```hcl
 resource "cloudflare_dns_record" "mx" {

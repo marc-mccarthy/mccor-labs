@@ -12,9 +12,9 @@ Rulings carried over from the review:
 
 - Ruling: keep Next.js static export, Function URLs, single Terraform root; no Turborepo, API
   Gateway or CDK (cost if wrong: a later migration, none of these block scaling at two packages).
-- Ruling (2026-12-15, replaces "no environments"): the one root runs as prod and dev, with separate
-  state keys and 1Password items ([README](../../README.md#environments)) (cost if wrong: dev
-  drifts from prod; the shared code keeps them aligned).
+- Ruling: the one root runs as prod and dev, with separate state keys and 1Password items
+  ([README](../../README.md#environments)); this replaced "no environments" on 2026-12-15 (cost if
+  wrong: dev drifts from prod; the shared code keeps them aligned).
 
 ## T1 Shared validation package
 

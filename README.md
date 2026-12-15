@@ -24,13 +24,13 @@ infra/
   destroy-allowlist.txt          <- resources CI's plan guard lets a plan delete or replace
   backend.tf                     <- S3 state backend for the main stack
   main.tf, dns.tf, iam.tf, alerts.tf, evals.tf, variables.tf, outputs.tf
-  bootstrap/                     <- applied by hand once: state bucket, delegation set, CI roles (main and develop), budget, registered domain
+  bootstrap/                     <- applied by hand from the laptop: state bucket, delegation set, CI roles (main and develop), budget, registered domain
   modules/                       <- static_site, certificate, lab_api, mail (mail DNS, SES identity, bounce alarm)
                                     (static_site, lab_api and mail carry their own tests/)
   tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
 app/
   web/                   <- the real site (Next.js static export)
-scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm dev/build), their tests, and reference-capture and media-render helpers
+scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm dev/build), their tests, and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
 .github/workflows/       <- ci.yml (site checks), terraform.yml (infra checks), deploy.yml (deploy main and develop), eval.yml (lab evals)
 .mise.toml               <- pinned tool versions
@@ -87,7 +87,7 @@ r aws sts get-caller-identity
 
 ### 2. Fill in your settings
 
-Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ENV` (`prod`), and `ROUTE53_ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it only holds `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
+Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (team details for the email signature script), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ENV` (`prod`), and `ROUTE53_ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it only holds `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
 
 Two fields need care. `DELEGATION_SET_ID` is the one you fill in after step 3, from the bootstrap output. `DOMAIN_REGISTRAR_IS_ROUTE53` stays `false` until the domain has been transferred to Route 53. `DOMAIN_CONTACT` holds the registrant contact as JSON, or the literal `null` until then, and is never left empty.
 
@@ -126,8 +126,8 @@ One Terraform root runs twice. Each environment has its own branch, settings fil
 
 - Feature PRs go to `develop`, which deploys dev. A `develop` → `main` PR promotes the same code to prod.
 - The prod stack owns the Route 53 zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ROUTE53_ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity.
-- Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev pages send `X-Robots-Tag: noindex`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
-- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step.
+- Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
+- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the same fields as prod, except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
 - Anyone who can push to `develop` gets an admin role in the account, so only the owner pushes there.
 
 ## Deploying
@@ -138,9 +138,9 @@ A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/reso
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
 3. uploads the build to S3, invalidates CloudFront and checks the live site (on dev, with the password, and that requests without it get 401).
 
-CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
+CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
 
-From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass:
+From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass. Build the API packages first with `pnpm -F api build`; Terraform hashes them:
 
 ```bash
 ./infra/deploy.sh plan           # preview only
@@ -157,17 +157,17 @@ If `terraform init` changes `infra/.terraform.lock.hcl` or
 
 ## Deleting
 
-The main stack is removed from your laptop only. `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Its site bucket refuses to be deleted while it holds files, so turn that protection off first, then destroy:
+The main stack is removed from your laptop only. Remove the dev stack first (below): its records sit in the prod zone, and Route 53 refuses to delete a zone that still holds them. Every command below needs the API packages built first, with `pnpm -F api build`. `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Its site bucket refuses to be deleted while it holds files, so turn that protection off first, then destroy:
 
 ```bash
-r terraform -chdir=infra init
+r terraform -chdir=infra init -reconfigure
 r env TF_VAR_PROTECT_DATA=false terraform -chdir=infra apply -target=module.site
 r env TF_VAR_PROTECT_DATA=false terraform -chdir=infra destroy
 ```
 
 **This permanently deletes the live site, every file in it and the DNS zone with its mail records.**
 
-The dev stack comes down the same way, from its own settings and state key. It holds no zone and no mail records, only the dev site and its API:
+The dev stack comes down the same way, from its own settings and state key. It holds no zone and no mail records; it holds the dev site and its API, its certificate and records in the prod zone, its alerts topic and its CI deploy role:
 
 ```bash
 rd() { op run --no-masking --env-file=app.dev.env -- env -u AWS_PROFILE "$@"; }
@@ -185,8 +185,9 @@ The bootstrap stack in `infra/bootstrap` is permanent: its state bucket and dele
 The site in `app/web` is already the real frontend: a Next.js static export,
 built and uploaded by the deploy workflow on every merge to `main` (prod) or
 `develop` (dev), or by `./infra/deploy.sh publish` from your laptop (see
-"Building and deploying" below). `app/api` holds the Lambda functions behind
-`/api/*` (contact form, lab, feedback, digest); there are no logins.
+"Building and deploying" below). `app/api` holds the Lambda functions: the
+contact form, the lab and feedback behind `/api/*`, and a weekly digest that runs
+on a schedule. Visitors never log in; only dev sits behind a password.
 
 ## The website
 
@@ -221,8 +222,8 @@ test -f .git/hooks/pre-commit && echo "hooks installed"
 
 - The 1Password CLI must be installed and signed in for `pnpm dev` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.env`; `APP_ENV=dev pnpm dev` reads `app.dev.env` instead.
 - `pnpm -F web dev` refuses to start without the `app.env` settings, so start the site with `pnpm dev` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
-- Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item. The references are in `app.env`, which is committed because it holds `op://` paths, not values.
-- `pnpm dev` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus `DOMAIN_NAME`, which comes from the `domain_name` field.
+- Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
+- `pnpm dev` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
 - A locked 1Password means the pre-push hook's `build` step fails with an `op` error, not a code error -- check that first before debugging the build.
 - `pnpm build:raw` skips `op run` entirely. It is the escape hatch for building against an unconfigured or locked vault; the environment-dependent values come out empty.
 
@@ -306,6 +307,7 @@ the deploy workflow, and a merge to `develop` updates dev. To publish from your 
 
 ```bash
 ./infra/deploy.sh publish
+APP_ENV=dev ./infra/deploy.sh publish   # dev, from app.dev.env
 ```
 
 This needs the main stack already deployed (`./infra/deploy.sh apply`, or a
@@ -315,7 +317,7 @@ deploy workflow run, first). `publish` then:
   `pnpm-lock.yaml`, `pnpm-workspace.yaml` or `.mise.toml` is uncommitted
   or untracked, or if a gitignored env file matching `app/web/.env*` (such as
   `.env.local`) exists -- publish only ever builds committed code, with its
-  env coming only from the committed `app.env`.
+  env coming only from the committed `app.env` (or `app.dev.env` with `APP_ENV=dev`).
 - Builds under `op run` with only `DOMAIN_NAME` and the `NEXT_PUBLIC_*` settings
   left in the environment (no AWS keys or Terraform variables), setting
   `NEXT_PUBLIC_SITE_URL` to the stack's `site_url` output, so the sitemap,

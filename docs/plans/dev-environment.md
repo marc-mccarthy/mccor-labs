@@ -84,9 +84,11 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 - [ ] ST1. `infra/bootstrap/iam.tf` adds `${NAME}-dev-github-terraform`, trusting only
       `refs/heads/develop`, with AdministratorAccess like prod's role.
-- [ ] ST2. Laptop plan of bootstrap shows 2 adds (the dev role and its attachment) and 4 in-place
-      tag-only updates already pending from commit 7525fad (Project `mccorlabs` to `mccor-labs`, plus
-      `Env`), which no one applied. Apply only on the owner's OK.
+- [ ] ST2. Laptop plan of bootstrap shows 2 adds (the dev role and its attachment), 3 tag-only
+      updates already pending since commit ed53896 (Project `mccorlabs` to `mccor-labs`, plus `Env`),
+      which no one applied, and the state bucket policy shown as known after apply because its
+      policy document depends on the bucket; its content does not change. Apply only on the owner's
+      OK.
 
 ### T4. CI
 
@@ -99,6 +101,8 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
       `init -backend-config="key=<state_key>"`, the role from resolve, a concurrency group per env.
 - [ ] ST3. Dev live checks: with the password, `/` returns 200 and the robots line is present;
       without it, `/` and `POST /api/feedback` return 401. Prod checks unchanged.
+- [ ] ST3a. The dev terraform job sets no `environment:`: the dev role trusts only the
+      `refs/heads/develop` subject, and an environment would change the subject.
 - [ ] ST4. `eval.yml` and `terraform.yml` unchanged; `ci.yml` already runs on PRs to any base.
 
 ### T5. Local tooling

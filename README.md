@@ -2,7 +2,7 @@
 
 All Terraform. The static site costs almost nothing to run. Two stacks:
 
-- **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the Route 53 delegation set, the GitHub Actions Terraform role, the budget alert and, once the domain is in Route 53, the registered domain. You apply it by hand, once.
+- **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the Route 53 delegation set, the GitHub Actions Terraform roles (one per branch, `main` and `develop`), the budget alert and, once the domain is in Route 53, the registered domain. You apply it by hand, once.
 - **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```

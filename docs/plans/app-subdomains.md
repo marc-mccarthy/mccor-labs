@@ -130,11 +130,13 @@ Nothing public changes in this phase.
       `46b9d42ea52e0d0bdb9c5c0091eda9e3`, Free plan, status `pending`, no DNS records (no scan
       ran). Cloudflare name servers: `armando.ns.cloudflare.com`, `bethany.ns.cloudflare.com`.
       Public DNS still answers from the four `awsdns` servers, and the site returned 200.
-- [ ] Owner: create a Cloudflare API token "McCor Labs Terraform" limited to the `mccorlabs.com`
-      zone, with Zone Edit, DNS Edit and Zone Settings Edit. Add `CLOUDFLARE_API_TOKEN` and
-      `CLOUDFLARE_ACCOUNT_ID` (`de3da62d65def679decb17e893927a08`) to `McCor Labs/McCor Labs` and
-      `McCor Labs/McCor Labs Dev`. The token never needs to create a zone, so it starts
-      zone-limited.
+- [ ] Owner: create the Cloudflare Terraform Token (custom token) with two permissions, Zone >
+      Zone > Edit and Zone > DNS > Edit, and Zone Resources set to Include > Specific zone >
+      `mccorlabs.com`. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+      (`de3da62d65def679decb17e893927a08`) to `McCor Labs/McCor Labs` and
+      `McCor Labs/McCor Labs Dev`. The token never creates a zone, so it starts zone-limited. Zone
+      Settings is left out because Terraform manages no zone setting; add it only if a
+      `cloudflare_zone_setting` resource is added.
 
 ### 1.2 Terraform (assistant)
 

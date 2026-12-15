@@ -107,16 +107,20 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 ### T6. 1Password and env files
 
-- [ ] ST1. `app.env` gets `TF_VAR_ENV`, `TF_VAR_ROUTE53_ZONE_NAME`, `TF_VAR_BASIC_AUTH_USER` and
+- [x] ST1. `app.env` gets `TF_VAR_ENV`, `TF_VAR_ROUTE53_ZONE_NAME`, `TF_VAR_BASIC_AUTH_USER` and
       `TF_VAR_BASIC_AUTH_PASSWORD`; the prod item gets `ENV=prod` and the other three empty.
-- [ ] ST2. Create "McCor Labs Dev" in vault "McCor Labs" with `op`: prod fields copied; changed
+- [x] ST2. Create "McCor Labs Dev" in vault "McCor Labs" with `op`, holding exactly the fields
+      `app.dev.env` reads. Copied from prod: the AWS keys and region, `ADMIN_MAILBOX`, `ALERT_EMAIL`,
+      `BOOKING_URL`, `CONTACT_ENDPOINT`, `GITHUB_SUBJECT_PREFIX`, `DOMAIN_CONTACT`,
+      `DOMAIN_REGISTRAR_IS_ROUTE53`, `MONTHLY_BUDGET_USD`, `TEAM_MEMBERS`. Set for dev:
       `NAME=mccorlabs-dev`, `ENV=dev`, `DOMAIN_NAME=dev.mccorlabs.com`,
-      `ROUTE53_ZONE_NAME=mccorlabs.com`, `NEXT_PUBLIC_GA_ID` empty, `BASIC_AUTH_USER=dev`, a
-      generated 24-character letters-and-digits `BASIC_AUTH_PASSWORD`; `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and
+      `ROUTE53_ZONE_NAME=mccorlabs.com`, `BASIC_AUTH_USER=dev`, a generated 24-character
+      letters-and-digits `BASIC_AUTH_PASSWORD`; `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and
       `MAIL_VERIFY_TXT` empty; `MAIL_MX` and `MAIL_CNAMES` set to `{}`, because Terraform reads an
       empty map setting as a syntax error, and every key must exist for `op run`. Field names shown
-      to the owner before writing, never values.
-- [ ] ST3. `app.dev.env` has the same keys in the same order as `app.env`, pointing at the dev
+      to the owner before writing, never values. The owner also had the unused prod fields
+      `ENABLE_MAILSERVER`, `FORCE_DESTROY` and `GA_STREAM_ID` deleted.
+- [x] ST3. `app.dev.env` has the same keys in the same order as `app.env`, pointing at the dev
       item. `scripts/app-env.test.sh` checks the keys match and the item names differ.
 
 ### T7. Docs (same commit as the code each describes)

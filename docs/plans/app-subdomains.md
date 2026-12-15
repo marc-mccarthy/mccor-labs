@@ -64,8 +64,9 @@ Namecheap stays the registrar. Only the name servers change.
 
 ## Phase 0: dev copies (now, on workers.dev)
 
-Owner decisions (2026-12-15): every app gets a dev copy; `develop` deploys dev and `main` deploys
-live, as on this site; a dev copy has the same sign-in as its live copy and no extra gate, so
+Owner decisions (2026-12-15): every app gets a dev copy; a push to any branch except `main`
+deploys dev and `main` deploys live, for every app, MCP server and this site; branches share the
+one dev copy; a dev copy has the same sign-in as its live copy and no extra gate, so
 Claude connectors work on dev; MedicarePRO means Marc's deployment only; OurFamilyWizard and
 MedicarePRO get dev copies too. Dev copies need no DNS, so this phase runs before Phase 1.
 
@@ -77,15 +78,16 @@ The same shape in every repo:
 - `app.dev.env` with the same keys in the same order as `app.env`, pointing at the dev item.
 - A `worker:deploy:dev` script beside `worker:deploy`.
 - Its own storage: every D1, KV and Durable Object is separate from live.
-- CI deploys on push to `develop` with `app.dev.env` and smoke-tests the GitHub variable
-  `DEV_MCP_URL`. `main` is unchanged.
-- A `develop` branch from `main`, pushed once CI handles it.
+- CI deploys dev on a push to any branch except `main`, with `app.dev.env`, and smoke-tests the
+  GitHub variable `DEV_MCP_URL`. Dev deploys share one concurrency group, so branches queue.
+  `main` deploys live as before.
 - README and CLAUDE.md say how dev works.
 
 Per app:
 
-- [x] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`. Done 2026-12-15: PR #10
-      merged to `develop`; its CI run deployed `sleeper-mcp-server-dev` and passed.
+- [x] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`. Done 2026-12-15: PR #11
+      merged to `main`; the branch push deployed dev, the merge deployed live, both passed, and the
+      live protocol test passed 233 of 233. The `develop` branch is deleted.
 - [ ] T2. `mndex-mcp-server`. Dev D1 `mndex-mcp-server-dev` (the deploy applies migrations) and dev
       KV `mndex-mcp-server-dev-oauth`. Stripe stays empty on dev until Stripe is wired. The ingest
       schedule is the `CRON_SCHEDULE` setting: hourly on live, daily on dev, so dev does not double
@@ -100,8 +102,8 @@ Per app:
       Durable Object is per Worker. The repo's rule forbids agents running its code, so the
       assistant writes the files and the owner runs `worker:deploy:dev`. CI there does not deploy,
       so dev deploys by command. Blocked until its open branch `feat/tracker-colors` finishes.
-- [ ] T5. `glowsota` (Lit & Found): CI deploys dev on `develop` only, not on every non-`main`
-      branch. Agreed with the live session in that repo first.
+- [x] T5. `glowsota` (Lit & Found): already deploys dev on every branch except `main`
+      (`.github/workflows/ci.yml:99-109`), so nothing changes.
 
 ## Phase 1: build the Cloudflare zone beside Route 53
 
@@ -121,7 +123,8 @@ Nothing public changes in this phase.
 
 ### 1.2 Terraform (assistant)
 
-Two pull requests, in order. Each goes to `develop`, then `develop` → `main`.
+Two pull requests to `main`, in order. Pushing each branch deploys the dev stack; merging deploys
+prod.
 
 - **PR A, prod zone.** The Cloudflare zone and every prod record copy, gated on
   `local.manage_zone`. The dev stack gets the provider and token but creates no Cloudflare
@@ -482,8 +485,9 @@ lookup from the code. It is not enough to delete the records: the dev stack's
 gone, and `aws_route53_record.site` and the certificate module's validation records read
 `local.zone_id`.
 
-The change goes `develop` first, then `main`. That order is required: dev's apply removes dev's
-records from the Route 53 zone, and Route 53 refuses to delete a zone that still holds them.
+The branch push applies the dev stack first, then the merge to `main` applies prod. That order is
+required: dev's apply removes dev's records from the Route 53 zone, and Route 53 refuses to delete
+a zone that still holds them. Merge only after the branch's dev deploy has passed.
 
 Remove from the code:
 
@@ -497,8 +501,8 @@ Remove from the code:
 - The `zone_id` inputs of the certificate and mail modules, the `name_servers` output
   (`infra/outputs.tf:23`) and the root `DELEGATION_SET_ID` variable.
 
-List each destroyed address in `infra/destroy-allowlist.txt`: dev's on the `develop` apply, prod's
-(including `aws_route53_zone.this[0]`) on the `main` apply.
+List each destroyed address in `infra/destroy-allowlist.txt`: dev's for the branch apply, prod's
+(including `aws_route53_zone.this[0]`) for the `main` apply.
 
 Also in this phase:
 

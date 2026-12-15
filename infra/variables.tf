@@ -89,6 +89,26 @@ variable "MAIL_VOLUME_GB" {
   default     = 20
 }
 
+variable "MAIL_MX" {
+  description = "Mail host => MX priority, e.g. { \"mx.example.net\" = 50 }. The hosts that receive mail for domain_name."
+  type        = map(number)
+}
+
+variable "MAIL_SPF_INCLUDE" {
+  description = "The mail provider's SPF include, e.g. _spf.example.net"
+  type        = string
+}
+
+variable "MAIL_CNAMES" {
+  description = "Label under domain_name => CNAME target, for the mail provider's signing records"
+  type        = map(string)
+}
+
+variable "MAIL_VERIFY_TXT" {
+  description = "The mail provider's domain ownership TXT value"
+  type        = string
+}
+
 variable "GITHUB_SUBJECT_PREFIX" {
   description = "GitHub OIDC subject prefix, repo:<owner>@<owner_id>/<repo>@<repo_id>"
   type        = string

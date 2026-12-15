@@ -39,6 +39,31 @@ variable "admin_mailbox" {
   type        = string
 }
 
+variable "mx" {
+  description = "Mail host => MX priority. The hosts that receive mail for domain_name."
+  type        = map(number)
+
+  validation {
+    condition     = length(var.mx) > 0
+    error_message = "mx is empty. A domain with no MX host receives no mail."
+  }
+}
+
+variable "spf_include" {
+  description = "The mail provider's SPF include, e.g. _spf.example.net. Joined with amazonses.com in the one SPF record."
+  type        = string
+}
+
+variable "cnames" {
+  description = "Label under domain_name => CNAME target, for the mail provider's signing records."
+  type        = map(string)
+}
+
+variable "verify_txt" {
+  description = "The mail provider's domain ownership TXT value. Empty adds nothing."
+  type        = string
+}
+
 variable "instance_type" {
   description = "t4g.small is the smallest size that runs the mail stack and its spam filter comfortably."
   type        = string

@@ -21,6 +21,42 @@ variables {
   mailboxes     = { marcm = "Marc M" }
   admin_mailbox = "marcm"
   alert_email   = "ops@example.net"
+  mx            = { "mx.example.net" = 50 }
+  spf_include   = "_spf.example.net"
+  cnames        = { "key1._domainkey" = "key1.dkim.example.net" }
+  verify_txt    = "example_ownership_proof=abc123"
+}
+
+run "hosted_mail_records" {
+  command = plan
+
+  assert {
+    condition     = aws_route53_record.mx.records == toset(["50 mx.example.net"])
+    error_message = "MX must point at the mail provider's hosts, each with its priority."
+  }
+
+  assert {
+    condition     = aws_route53_record.spf.records == toset(["v=spf1 include:_spf.example.net include:amazonses.com -all", "example_ownership_proof=abc123"])
+    error_message = "The apex TXT set must hold one SPF record naming the mail provider and SES, plus the provider's ownership value."
+  }
+
+  assert {
+    condition     = aws_route53_record.mail_cname["key1._domainkey"].name == "key1._domainkey.example.com" && aws_route53_record.mail_cname["key1._domainkey"].records == toset(["key1.dkim.example.net"])
+    error_message = "Each provider signing record must be a CNAME under the mail domain."
+  }
+}
+
+run "no_ownership_value" {
+  command = plan
+
+  variables {
+    verify_txt = ""
+  }
+
+  assert {
+    condition     = aws_route53_record.spf.records == toset(["v=spf1 include:_spf.example.net include:amazonses.com -all"])
+    error_message = "An empty ownership value must not add an empty TXT string."
+  }
 }
 
 run "bimi" {

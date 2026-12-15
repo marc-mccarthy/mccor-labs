@@ -4,8 +4,8 @@ Created: 2026-12-14 · Updated: 2026-12-15
 
 ## Goal
 
-Every Cloudflare app and MCP server answers at `<worker-name>.mccorlabs.com`, with dev copies at
-`<worker-name>-dev.mccorlabs.com`. A new app is one small step. The website stays on AWS under
+Every Cloudflare app and MCP server answers at `<app>.mccorlabs.com`, with dev copies at
+`dev.<app>.mccorlabs.com`. A new app is one small step. The website stays on AWS under
 this repo's Terraform.
 
 ## How well this is checked
@@ -45,9 +45,13 @@ Namecheap stays the registrar. Only the name servers change.
     Terraform never lists app hostnames.
 - **Every AWS-facing and mail record is DNS-only**, never proxied. A proxied validation record
   makes the ACM certificate fail to renew without warning.
-- **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set, otherwise
-  `<WORKER_NAME>.<ROOT_DOMAIN>`. A dev Worker's name ends in `-dev`, so its hostname follows with
-  no extra setting. No Worker may take a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
+- **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set. Otherwise a prod Worker gets
+  `<WORKER_NAME>.<ROOT_DOMAIN>`, and a dev Worker (name ends in `-dev`) gets
+  `dev.<name without -dev>.<ROOT_DOMAIN>`, so `lit-and-found-dev` answers at
+  `dev.lit-and-found.mccorlabs.com`. Worker names do not change. The two-level dev name needs no
+  extra plan: a Worker custom domain gets its own certificate, which covers multi-level subdomains
+  (https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates).
+  No Worker may take a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
 - **`ROOT_DOMAIN` lives in each app's own 1Password item**, value `mccorlabs.com`. A shared vault
   is the wrong shape: a 1Password service account's vault access cannot be changed after it is
   created.
@@ -292,9 +296,9 @@ new hostnames, going back to Route 53 breaks them.
 ### 3.1 The rule
 
 ```js
-const host =
-  env.CUSTOM_DOMAIN?.trim() ||
-  (env.ROOT_DOMAIN?.trim() ? `${workerName}.${env.ROOT_DOMAIN.trim()}` : '')
+const root = env.ROOT_DOMAIN?.trim()
+const label = workerName.endsWith('-dev') ? `dev.${workerName.slice(0, -4)}` : workerName
+const host = env.CUSTOM_DOMAIN?.trim() || (root ? `${label}.${root}` : '')
 if (host) config.routes = [{ pattern: host, custom_domain: true }]
 ```
 
@@ -347,7 +351,7 @@ Sign-in breaks on a new hostname unless these are done first, in this order:
 
 1. [x] Add the new hostname to its Turnstile widget, because every sign-in needs a Turnstile token
        (`src/lib/signin.ts:27`). Done 2026-12-15: `lit-and-found.mccorlabs.com` on "Lit & Found" and
-       `lit-and-found-dev.mccorlabs.com` on "Lit & Found Dev"; the `workers.dev` names stay.
+       `dev.lit-and-found.mccorlabs.com` on "Lit & Found Dev"; the `workers.dev` names stay.
 2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. Keep the
    `workers.dev` entries.
 3. Deploy with the domain.
@@ -358,8 +362,9 @@ Files:
 - `app.dev.env` and `app.prod.env`: `EXPO_PUBLIC_ROOT_DOMAIN`, each pointing at its own item. The
   native apps read only `EXPO_PUBLIC_*` values (`scripts/eas-env.mjs:6-17`), and
   `src/lib/outside.ts:4` builds the share link from it.
-- `scripts/deploy.mjs:23`: `--domain <host>` and `--var SITE_ORIGIN:https://<host>`, where the name
-  is `lit-and-found` or `lit-and-found-dev` by target. Read `env.EXPO_PUBLIC_ROOT_DOMAIN`.
+- `scripts/deploy.mjs:23`: `--domain <host>` and `--var SITE_ORIGIN:https://<host>`, where the host
+  is `lit-and-found.<root>` or `dev.lit-and-found.<root>` by target. Read
+  `env.EXPO_PUBLIC_ROOT_DOMAIN`.
 - `src/lib/outside.ts:4`: build `SITE` from `EXPO_PUBLIC_ROOT_DOMAIN`. Fail the build when it is
   empty. Add a unit test.
 - `.github/workflows/ci.yml:141`, `scripts/deploy.test.mjs`, `README.md:67`, `CLAUDE.md:34`,
@@ -368,7 +373,7 @@ Files:
 
 Checks:
 
-- `https://lit-and-found-dev.mccorlabs.com/` returns 302 to `*.cloudflareaccess.com`.
+- `https://dev.lit-and-found.mccorlabs.com/` returns 302 to `*.cloudflareaccess.com`.
 - `https://lit-and-found.mccorlabs.com/` returns 200.
 - On each hostname, a star (anonymous sign-in) and an email sign-in both work. A plain 200 does not
   prove sign-in.

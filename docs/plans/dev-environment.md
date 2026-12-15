@@ -189,7 +189,8 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
   code on both stacks; read code diffs with `terraform show -json` (cost if wrong: a reviewer misses
   a function change in CI logs).
 - Ruling: deploys queue per environment (`prod` for `main`, `dev` for every other branch), so two
-  dev pushes wait for each other instead of racing on the dev state; the last push wins (cost if
+  dev pushes wait for each other instead of racing on the dev state; tag runs and branch deletions
+  get their own throwaway queue so they never bump a waiting deploy; the last push wins (cost if
   wrong: a pending dev deploy is replaced by a newer one).
 - Ruling: prod's live check now reads its `BASIC_AUTH_*` fields through 1Password after the sync, so
   a 1Password outage can turn a finished prod deploy red (cost if wrong: rerun the job).

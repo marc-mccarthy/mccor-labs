@@ -18,7 +18,7 @@ on:
         default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-deploy-${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+  group: ${{ github.workflow }}-deploy-${{ (github.ref_type != 'branch' || github.event.deleted) && format('noop-{0}', github.run_id) || (github.ref_name == 'main' && 'prod' || 'dev') }}
   cancel-in-progress: false
 
 permissions:

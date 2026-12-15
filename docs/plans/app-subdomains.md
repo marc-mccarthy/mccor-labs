@@ -56,11 +56,49 @@ Namecheap stays the registrar. Only the name servers change.
   site's `dev.mccorlabs.com`. A dev copy is a separate Worker named `<app>-dev`, with its own
   1Password item, so the rule above gives it `dev.<app>.mccorlabs.com` with no extra setting. If
   that dev item sets `CUSTOM_DOMAIN`, it must be the `dev.` name. Today only `lit-and-found-dev`
-  exists; the other five get their dev hostname when their dev Worker is first deployed.
+  exists; the other four get their dev hostname when their dev Worker is first deployed (Phase 0).
 - **`ROOT_DOMAIN` lives in each app's own 1Password item**, value `mccorlabs.com`. A shared vault
   is the wrong shape: a 1Password service account's vault access cannot be changed after it is
   created.
 - **`workers_dev` stays on during the move**, so the old addresses keep working.
+
+## Phase 0: dev copies (now, on workers.dev)
+
+Owner decisions (2026-12-15): every app gets a dev copy; `develop` deploys dev and `main` deploys
+live, as on this site; a dev copy has the same sign-in as its live copy and no extra gate, so
+Claude connectors work on dev; MedicarePRO means Marc's deployment only; OurFamilyWizard and
+MedicarePRO get dev copies too. Dev copies need no DNS, so this phase runs before Phase 1.
+
+The same shape in every repo:
+
+- A 1Password item `<prod item> Dev` in the app's vault: prod fields copied without printing them,
+  then `WORKER_NAME=<app>-dev`, `MCP_URL` at the dev `workers.dev` address, dev storage IDs, and
+  `ROOT_DOMAIN=mccorlabs.com`.
+- `app.dev.env` with the same keys in the same order as `app.env`, pointing at the dev item.
+- A `worker:deploy:dev` script beside `worker:deploy`.
+- Its own storage: every D1, KV and Durable Object is separate from live.
+- CI deploys on push to `develop` with `app.dev.env` and smoke-tests the GitHub variable
+  `DEV_MCP_URL`. `main` is unchanged.
+- A `develop` branch from `main`, pushed once CI handles it.
+- README and CLAUDE.md say how dev works.
+
+Per app:
+
+- [ ] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`.
+- [ ] T2. `mndex-mcp-server`. Dev D1 `mndex-mcp-server-dev` (the deploy applies migrations) and dev
+      KV `mndex-mcp-server-dev-oauth`. Stripe stays empty on dev until Stripe is wired.
+- [ ] T3. `medicarepro-crm-mcp-server`, Marc's deployment. `.env.marc-dev` beside `.env.marc`, item
+      `MedicarePRO CRM MCP Server Marc Dev`, its own KV, and its own Access for SaaS app whose
+      redirect is the dev `/callback`. `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` use the dev address.
+      `PRODUCTION_WRITES_ENABLED=false` by default, because dev talks to the real CRM; the owner
+      flips it for a write test. The repo has no CI, so dev deploys by command. Blocked until the
+      11 uncommitted files in that checkout are committed by whoever is writing them.
+- [ ] T4. `ourfamilywizard-mcp-server`. Item `OurFamilyWizard MCP Server Dev`, its own KV; the
+      Durable Object is per Worker. The repo's rule forbids agents running its code, so the
+      assistant writes the files and the owner runs `worker:deploy:dev`. CI there does not deploy,
+      so dev deploys by command. Blocked until its open branch `feat/tracker-colors` finishes.
+- [ ] T5. `glowsota` (Lit & Found): CI deploys dev on `develop` only, not on every non-`main`
+      branch. Agreed with the live session in that repo first.
 
 ## Phase 1: build the Cloudflare zone beside Route 53
 

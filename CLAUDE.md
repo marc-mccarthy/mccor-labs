@@ -4,6 +4,8 @@
 
 Next.js 16 static export (app/web), Terraform (infra/), brand media (app/web/public/media/brand/). Antigravity (agy) is a second agent for assets and diff review.
 
+Two environments from one Terraform root (README "Environments"): feature PRs target `develop`, which deploys dev.mccorlabs.com; a `develop` → `main` PR promotes to mccorlabs.com.
+
 ## Process
 
 - No user interaction is needed for commits, pushes, and merges for any work. Create separate branches for any issues/stories, in which the main expert agent is in charge of getting it into main.

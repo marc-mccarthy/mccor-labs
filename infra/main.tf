@@ -27,6 +27,7 @@ locals {
   site_url    = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
   branch      = var.ENV == "dev" ? "develop" : "main"
   with_evals  = local.has_domain && var.ENV == "prod"
+  basic_auth  = var.BASIC_AUTH_USER == "" ? "" : base64encode("${var.BASIC_AUTH_USER}:${var.BASIC_AUTH_PASSWORD}")
   ses_identity_arn = (local.manage_zone
     ? one(module.mail[*].ses_identity_arn)
   : "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/${local.zone_name}")
@@ -80,6 +81,7 @@ module "site" {
   aliases           = local.has_domain ? local.hostnames : []
   certificate_arn   = one(module.certificate[*].certificate_arn)
   force_destroy     = !var.PROTECT_DATA
+  basic_auth        = local.basic_auth
   api_origins       = local.has_domain ? module.lab_api[0].api_origins : []
   api_function_arns = local.has_domain ? module.lab_api[0].function_arns : {}
 }

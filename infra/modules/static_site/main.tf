@@ -51,11 +51,12 @@ resource "aws_cloudfront_origin_access_control" "api" {
 
 resource "aws_cloudfront_function" "viewer_request" {
   name    = "${var.name}-viewer-request"
-  comment = "host + trailing-slash redirects, directory index rewrite for ${var.name}"
+  comment = "password check, host + trailing-slash redirects, directory index rewrite for ${var.name}"
   runtime = "cloudfront-js-2.0"
   publish = true
   code = templatefile("${path.module}/viewer_request.js.tftpl", {
     primary_host = try(lower(var.aliases[0]), "")
+    basic_auth   = var.basic_auth
   })
 }
 
@@ -68,6 +69,8 @@ locals {
   ]
 
   api_origins = { for r in local.api_routes : r.origin_id => r }
+
+  password_protected = nonsensitive(var.basic_auth != "")
 }
 
 resource "aws_cloudfront_response_headers_policy" "site" {
@@ -107,6 +110,15 @@ resource "aws_cloudfront_response_headers_policy" "site" {
       header   = "Permissions-Policy"
       value    = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
       override = true
+    }
+
+    dynamic "items" {
+      for_each = local.password_protected ? ["noindex, nofollow"] : []
+      content {
+        header   = "X-Robots-Tag"
+        value    = items.value
+        override = true
+      }
     }
   }
 
@@ -173,6 +185,14 @@ resource "aws_cloudfront_distribution" "site" {
       cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
       origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
       response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+
+      dynamic "function_association" {
+        for_each = local.password_protected ? [aws_cloudfront_function.viewer_request.arn] : []
+        content {
+          event_type   = "viewer-request"
+          function_arn = function_association.value
+        }
+      }
     }
   }
 

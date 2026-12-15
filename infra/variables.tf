@@ -41,6 +41,34 @@ variable "ROUTE53_ZONE_NAME" {
   }
 }
 
+variable "BASIC_AUTH_USER" {
+  description = "User name for the password on every page and API path. Empty turns the password off. Required for dev."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.ENV != "dev" || var.BASIC_AUTH_USER != ""
+    error_message = "basic_auth_user is required for dev."
+  }
+}
+
+variable "BASIC_AUTH_PASSWORD" {
+  description = "Password that goes with basic_auth_user. Both set or both empty."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = (var.BASIC_AUTH_USER == "") == (var.BASIC_AUTH_PASSWORD == "")
+    error_message = "basic_auth_user and basic_auth_password must both be set or both be empty."
+  }
+
+  validation {
+    condition     = var.BASIC_AUTH_PASSWORD == "" || length(var.BASIC_AUTH_PASSWORD) >= 16
+    error_message = "basic_auth_password must be at least 16 characters."
+  }
+}
+
 variable "DOMAIN_NAME" {
   description = "Your domain, e.g. example.com. An explicit empty string deploys only what works on the CloudFront default domain."
   type        = string

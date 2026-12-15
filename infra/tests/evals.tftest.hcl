@@ -191,10 +191,12 @@ run "dev_stack_has_no_evals" {
   command = plan
 
   variables {
-    ENV               = "dev"
-    DOMAIN_NAME       = "dev.example.com"
-    ROUTE53_ZONE_NAME = "example.com"
-    DELEGATION_SET_ID = ""
+    ENV                 = "dev"
+    DOMAIN_NAME         = "dev.example.com"
+    ROUTE53_ZONE_NAME   = "example.com"
+    DELEGATION_SET_ID   = ""
+    BASIC_AUTH_USER     = "dev"
+    BASIC_AUTH_PASSWORD = "0123456789abcdef"
   }
 
   override_data {

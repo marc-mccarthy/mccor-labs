@@ -35,3 +35,10 @@ variable "api_function_arns" {
   type        = map(string)
   default     = {}
 }
+
+variable "basic_auth" {
+  description = "base64 of user:password. When set, every page and API path asks for that password. Empty leaves the site open."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

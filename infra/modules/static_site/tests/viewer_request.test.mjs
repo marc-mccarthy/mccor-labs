@@ -5,15 +5,19 @@ import { join } from 'node:path';
 
 const template = readFileSync(join(import.meta.dirname, '..', 'viewer_request.js.tftpl'), 'utf8');
 
-function loadHandler(primaryHost) {
-  const code = template.replace('${jsonencode(primary_host)}', JSON.stringify(primaryHost));
+function loadHandler(primaryHost, basicAuth = '') {
+  const code = template
+    .replace('${jsonencode(primary_host)}', JSON.stringify(primaryHost))
+    .replace('${jsonencode(basic_auth)}', JSON.stringify(basicAuth));
   return new Function(code + '\nreturn handler;')();
 }
 
-function run(handler, host, uri, raw) {
+function run(handler, host, uri, raw, authorization) {
+  const headers = { host: { value: host } };
+  if (authorization !== undefined) headers.authorization = { value: authorization };
   const request = {
     uri,
-    headers: { host: { value: host } },
+    headers,
     querystring: {},
     rawQueryString: () => raw,
   };
@@ -82,4 +86,45 @@ test('empty primary host keeps the request host and still enforces trailing slas
   const redirect = run(open, 'd111.cloudfront.net', '/about', 'a=1');
   assert.equal(redirect.statusCode, 301);
   assert.equal(redirect.headers.location.value, 'https://d111.cloudfront.net/about/?a=1');
+});
+
+const secret = Buffer.from('dev:0123456789abcdef').toString('base64');
+const locked = loadHandler('dev.example.com', secret);
+
+test('password on: a request without credentials gets 401 and a Basic challenge', () => {
+  const result = run(locked, 'dev.example.com', '/', undefined);
+  assert.equal(result.statusCode, 401);
+  assert.match(result.headers['www-authenticate'].value, /^Basic realm="dev"/);
+});
+
+test('password on: wrong credentials get 401', () => {
+  const wrong = Buffer.from('dev:wrong-password-1234').toString('base64');
+  assert.equal(run(locked, 'dev.example.com', '/', undefined, `Basic ${wrong}`).statusCode, 401);
+});
+
+test('password on: the check runs before the host redirect', () => {
+  assert.equal(run(locked, 'd111.cloudfront.net', '/about', undefined).statusCode, 401);
+});
+
+test('password on: right credentials reach the normal page rewrite', () => {
+  const result = run(locked, 'dev.example.com', '/services/', undefined, `Basic ${secret}`);
+  assert.equal(result.statusCode, undefined);
+  assert.equal(result.uri, '/services/index.html');
+});
+
+test('password on: an API request without credentials gets 401', () => {
+  assert.equal(run(locked, 'dev.example.com', '/api/feedback', undefined).statusCode, 401);
+});
+
+test('password on: an API request with credentials passes unchanged, minus the credentials', () => {
+  const result = run(locked, 'dev.example.com', '/api/lab/run', undefined, `Basic ${secret}`);
+  assert.equal(result.statusCode, undefined);
+  assert.equal(result.uri, '/api/lab/run');
+  assert.equal(result.headers.authorization, undefined);
+});
+
+test('password off: a request without credentials is served as before', () => {
+  const result = run(handler, 'example.com', '/services/', undefined);
+  assert.equal(result.statusCode, undefined);
+  assert.equal(result.uri, '/services/index.html');
 });

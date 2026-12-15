@@ -111,10 +111,12 @@ run "dev_writes_into_the_parent_zone" {
   command = plan
 
   variables {
-    ENV               = "dev"
-    DOMAIN_NAME       = "dev.example.com"
-    ROUTE53_ZONE_NAME = "example.com"
-    DELEGATION_SET_ID = ""
+    ENV                 = "dev"
+    DOMAIN_NAME         = "dev.example.com"
+    ROUTE53_ZONE_NAME   = "example.com"
+    DELEGATION_SET_ID   = ""
+    BASIC_AUTH_USER     = "dev"
+    BASIC_AUTH_PASSWORD = "0123456789abcdef"
   }
 
   override_data {
@@ -157,11 +159,25 @@ run "dev_requires_a_parent_zone" {
   command = plan
 
   variables {
-    ENV         = "dev"
-    DOMAIN_NAME = "dev.example.com"
+    ENV                 = "dev"
+    DOMAIN_NAME         = "dev.example.com"
+    BASIC_AUTH_USER     = "dev"
+    BASIC_AUTH_PASSWORD = "0123456789abcdef"
   }
 
   expect_failures = [var.ROUTE53_ZONE_NAME]
+}
+
+run "dev_requires_a_password" {
+  command = plan
+
+  variables {
+    ENV               = "dev"
+    DOMAIN_NAME       = "dev.example.com"
+    ROUTE53_ZONE_NAME = "example.com"
+  }
+
+  expect_failures = [var.BASIC_AUTH_USER]
 }
 
 run "zone_must_be_a_parent" {
@@ -173,4 +189,25 @@ run "zone_must_be_a_parent" {
   }
 
   expect_failures = [var.ROUTE53_ZONE_NAME]
+}
+
+run "password_both_or_neither" {
+  command = plan
+
+  variables {
+    BASIC_AUTH_USER = "dev"
+  }
+
+  expect_failures = [var.BASIC_AUTH_PASSWORD]
+}
+
+run "password_long_enough" {
+  command = plan
+
+  variables {
+    BASIC_AUTH_USER     = "dev"
+    BASIC_AUTH_PASSWORD = "short"
+  }
+
+  expect_failures = [var.BASIC_AUTH_PASSWORD]
 }

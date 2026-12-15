@@ -1,7 +1,24 @@
 var PRIMARY_HOST = ${jsonencode(primary_host)};
+var BASIC_AUTH = ${jsonencode(basic_auth)};
 
 function handler(event) {
   var request = event.request;
+
+  if (BASIC_AUTH) {
+    var auth = request.headers.authorization;
+    if (!auth || auth.value !== 'Basic ' + BASIC_AUTH) {
+      return {
+        statusCode: 401,
+        statusDescription: 'Unauthorized',
+        headers: { 'www-authenticate': { value: 'Basic realm="dev", charset="UTF-8"' } }
+      };
+    }
+    if (request.uri.startsWith('/api/')) {
+      delete request.headers.authorization;
+      return request;
+    }
+  }
+
   var host = request.headers.host ? request.headers.host.value.toLowerCase() : '';
   var uri = request.uri;
   var clean = uri.endsWith('/index.html') ? uri.slice(0, -'index.html'.length) : uri;

@@ -169,6 +169,11 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - Ruling: dev's spend brake measures account-wide spend at 24 USD, like prod's (cost if wrong: dev
   Lambdas stop when prod spend alone crosses the line).
 - Ruling: `www` exists only on the stack that owns the zone (cost if wrong: a later flag).
+- Ruling: the dev password is rendered into the CloudFront function code, so anyone with read
+  access to CloudFront or the Terraform state can see it. It guards a dev site, not data (cost if
+  wrong: rotate the 1Password field and redeploy dev).
+- Ruling: prod's viewer function gains the inert password branch, an in-place code update with no
+  behaviour change, so one template serves both stacks (cost if wrong: none).
 - Ruling: the `BASIC_AUTH_*` variables land in T2, where they are first used, not T1, because the
   lint hook rejects declared but unused variables (cost if wrong: none; one task later).
 - Ruling: promotion PRs use `gh pr create --base develop|main`; the global `/merge-to-main` skill

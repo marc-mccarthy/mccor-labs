@@ -4,9 +4,9 @@ Created: 2026-12-15 · Updated: 2026-12-15
 
 ## Goal
 
-A hosted dev copy of the site and its API at `dev.mccorlabs.com`, deployed from a `develop`
-branch, behind a password. Feature PRs go to `develop`; a `develop` → `main` PR promotes to the
-live site. After this ships, [app-subdomains.md](app-subdomains.md) runs.
+A hosted dev copy of the site and its API at `dev.mccorlabs.com`, behind a password, deployed by a
+push to any branch except `main`; a merge to `main` deploys the live site. (The owner first chose a
+`develop` branch, then on 2026-12-15 switched to "any non-main branch", the rule all their apps use.) After this ships, [app-subdomains.md](app-subdomains.md) runs.
 
 The pattern comes from legacy-benefits-group (LBG): one Terraform root, a second state key
 (`dev/terraform.tfstate`), a second 1Password item, and dev looks up the prod Route 53 zone
@@ -32,7 +32,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
     empty MX or SPF include).
 - [x] ST2. Locals in `infra/main.tf`: `manage_zone = has_domain && ROUTE53_ZONE_NAME == ""`;
       `zone_id` from `aws_route53_zone.this` or a new `data.aws_route53_zone.parent`; `hostnames`
-      gets `www.` only when `manage_zone`; `branch = ENV == "dev" ? "develop" : "main"`.
+      gets `www.` only when `manage_zone`; `ci_trust`: prod trusts `refs/heads/main` (StringEquals), dev trusts `refs/heads/*` (StringLike).
 - [x] ST3. Every `aws_route53_zone.this[0].zone_id` use (`main.tf`, `dns.tf`) becomes
       `local.zone_id`. The zone resource and CAA record are gated on `manage_zone`.
 - [x] ST4. `module.mail` (renamed from `mailserver`) is gated on `manage_zone`. Dev's contact Lambda sends through
@@ -48,7 +48,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
       `mccorlabs`, so prod's path does not change.
 - [x] ST9. Tests: dev-mode `run` blocks in `infra/tests/dns.tftest.hcl` and `evals.tftest.hcl` (no
       zone resource, parent zone looked up, no `www`, no mail module, no evals role, trust on
-      `develop`); `lab.tftest.hcl` asserts on the name-derived path; `mail.tftest.hcl` for
+      any branch); `lab.tftest.hcl` asserts on the name-derived path; `mail.tftest.hcl` for
       the topic move.
 
 - [x] ST10. Owner decision: the dev stack's weekly feedback digest email is off. `lab_api` takes
@@ -74,7 +74,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 ### T3. Bootstrap: a dev Terraform role CI can assume
 
 - [x] ST1. `infra/bootstrap/iam.tf` adds `${NAME}-dev-github-terraform`, trusting only
-      `refs/heads/develop`, with AdministratorAccess like prod's role.
+      `refs/heads/*` (StringLike, every branch), with AdministratorAccess like prod's role.
 - [x] ST2. Laptop plan of bootstrap shows 2 adds (the dev role and its attachment), 3 tag-only
       updates already pending since commit ed53896 (Project `mccorlabs` to `mccor-labs`, plus `Env`),
       which no one applied, and the state bucket policy shown as known after apply because its
@@ -84,16 +84,16 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 ### T4. CI
 
 - [x] ST1. `scripts/resolve-env.sh` and `scripts/resolve-env.test.sh`: `main` gives `prod`,
-      `app.env`, `terraform.tfstate`, `mccorlabs-github-terraform`; `develop` gives `dev`,
+      `app.env`, `terraform.tfstate`, `mccorlabs-github-terraform`; any other branch gives `dev`,
       `app.dev.env`, `dev/terraform.tfstate`, `mccorlabs-dev-github-terraform`; any other branch
       fails; a dispatch `env` input must match the branch.
-- [x] ST2. `deploy.yml`: push triggers for `main` and `develop`, dispatch `env` input, a `resolve`
+- [x] ST2. `deploy.yml`: push triggers for every branch except `dependabot/**`, dispatch `env` input, a `resolve`
       job, the ancestor check on the resolved branch, the resolved env file for build and plan,
       `init -backend-config="key=<state_key>"`, the role from resolve, a concurrency group per branch.
 - [x] ST3. Dev live checks: with the password, `/` returns 200 and the robots line is present;
       without it, `/` and `POST /api/feedback` return 401. Prod checks unchanged.
 - [x] ST3a. The dev terraform job sets no `environment:`: the dev role trusts only the
-      `refs/heads/develop` subject, and an environment would change the subject.
+      `refs/heads/*` subjects, and an environment would change the subject.
 - [x] ST4. `terraform.yml` also runs `resolve-env.test.sh`, on changes to that script or
       `deploy.yml`; `eval.yml` unchanged; `ci.yml` already runs on PRs to any base.
 
@@ -131,7 +131,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 - [x] ST1. `README.md`: an "Environments" section; Deploying, Running locally and Layout updated;
       the stale Checks text fixed.
-- [x] ST2. `CLAUDE.md` repo fact: feature PRs target `develop`; `develop` → `main` promotes.
+- [x] ST2. `CLAUDE.md` repo fact: any non-main branch deploys dev; `main` deploys prod.
 - [x] ST3. `architecture-drift.md`: replace "no … environments" with a ruling for one root and two
       state keys.
 - [x] ST4. `app-subdomains.md` covers the dev stack (Phase 1.2 PR B, 1.3 dev checks, Phase 4
@@ -143,14 +143,15 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 - [x] ST1. Tests for the changed files only; `terraform fmt`, `validate`, `tflint`.
 - [x] ST2. Laptop plan against prod state: the topic moves, no destroys or replaces.
 - [x] ST3. Bootstrap apply from the laptop, on the owner's OK.
-- [x] ST4. Create `develop` from `main` and push it. Nothing deploys yet.
-- [ ] ST5. PR `feat/dev-environment` → `develop`, merged. CI builds dev from nothing and writes the
+- [x] ST4. Superseded: `develop` was created, then the owner moved to "any non-main branch"; delete
+      the remote `develop` branch and re-apply the bootstrap for the new dev role trust.
+- [ ] ST5. Push `feat/dev-environment`: under the new rule that push deploys dev. CI builds dev from nothing and writes the
       `dev.mccorlabs.com` A/AAAA and ACM validation records into the existing zone. Nothing to do
       in Route 53 by hand.
 - [ ] ST6. The owner confirms the dev alerts email subscription.
 - [ ] ST7. Browser check on dev: password prompt, contact form sends, feedback posts. The lab
       switch starts off.
-- [ ] ST8. PR `develop` → `main`; its prod plan shows no destroys; merged; live site unchanged.
+- [ ] ST8. PR `feat/dev-environment` → `main`; its prod plan shows no destroys; merged; live site unchanged.
 - [ ] ST9. Delete the three `moved` blocks (`infra/main.tf`, `infra/alerts.tf`); they serve only
       ST8's prod apply. The next prod plan shows 0 changes.
 
@@ -167,10 +168,11 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
   (cost if wrong: a later rename across 6 references).
 - Ruling: dev sends contact mail through prod's SES identity (cost if wrong: a `dev.` SES identity
   and DKIM records later).
-- Ruling: the dev Terraform role is account admin, like prod's. A push to `develop` can change prod
-  resources, and branch protection is unavailable on this private repo's plan ("Upgrade to GitHub
-  Pro"). Only the owner pushes to `develop` (cost if wrong: a bad `develop` commit could damage
-  prod).
+- Ruling: the dev Terraform role is account admin, like prod's, and trusts a push to any branch,
+  because IAM cannot express "every branch but main"; `resolve-env.sh` sends `main` to prod. A push
+  to any branch can therefore change prod resources, and branch protection is unavailable on this
+  private repo's plan ("Upgrade to GitHub Pro"). Only the owner pushes (cost if wrong: a bad branch
+  could damage prod).
 - Ruling: dev's spend brake measures account-wide spend at 24 USD, like prod's (cost if wrong: dev
   Lambdas stop when prod spend alone crosses the line).
 - Ruling: the dev stack keeps the digest Lambda but disables its weekly schedule, so the owner gets one Monday email, from prod (cost if wrong: change the `digest_enabled` expression in `infra/main.tf`).
@@ -183,17 +185,17 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 - Ruling: the module's `basic_auth` input is sensitive, so plan output hides the viewer function's
   code on both stacks; read code diffs with `terraform show -json` (cost if wrong: a reviewer misses
   a function change in CI logs).
-- Ruling: deploys queue per branch, not per environment; each branch maps to exactly one
-  environment and `resolve-env.sh` refuses any other branch, so the two are the same (cost if wrong:
-  dev and prod Terraform runs overlap; separate state keys and locks keep that safe).
+- Ruling: deploys queue per environment (`prod` for `main`, `dev` for every other branch), so two
+  dev pushes wait for each other instead of racing on the dev state; the last push wins (cost if
+  wrong: a pending dev deploy is replaced by a newer one).
 - Ruling: prod's live check now reads its `BASIC_AUTH_*` fields through 1Password after the sync, so
   a 1Password outage can turn a finished prod deploy red (cost if wrong: rerun the job).
 - Ruling: the live check sends the dev password as a base64 `Authorization` header from a 0600 file,
   not a curl config, so any password character works (cost if wrong: none).
 - Ruling: the `BASIC_AUTH_*` variables land in T2, where they are first used, not T1, because the
   lint hook rejects declared but unused variables (cost if wrong: none; one task later).
-- Ruling: promotion PRs use `gh pr create --base develop|main`; the global `/merge-to-main` skill
-  is unchanged unless the owner asks (cost if wrong: manual PR steps).
+- Ruling: Dependabot branches do not deploy, because their runs get no secrets (cost if wrong: a
+  dependency bump is only tested on dev after a person pushes it).
 
 ## Not proven
 

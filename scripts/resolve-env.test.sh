@@ -28,15 +28,14 @@ env_file=app.env
 state_key=terraform.tfstate
 tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-github-terraform" main
 
-check "develop deploys dev" "env=dev
-branch=develop
+check "a feature branch deploys dev" "env=dev
+branch=feat/x
 env_file=app.dev.env
 state_key=dev/terraform.tfstate
-tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-dev-github-terraform" develop
+tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-dev-github-terraform" feat/x
 
 check "matching dispatch env on main" "$(bash "$resolve" main)" main prod
-check "matching dispatch env on develop" "$(bash "$resolve" develop)" develop dev
-refuses "feature branch" feat/x
+check "matching dispatch env on a feature branch" "$(bash "$resolve" feat/x)" feat/x dev
 refuses "dispatch env that does not match main" main dev
-refuses "dispatch env that does not match develop" develop prod
+refuses "dispatch env that does not match a feature branch" feat/x prod
 refuses "no branch"

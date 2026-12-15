@@ -6,11 +6,7 @@ account=150701180133
 
 case "$branch" in
   main) env=prod env_file=app.env state_key=terraform.tfstate role=mccorlabs-github-terraform ;;
-  develop) env=dev env_file=app.dev.env state_key=dev/terraform.tfstate role=mccorlabs-dev-github-terraform ;;
-  *)
-    echo "::error::deploys run only from main or develop, not $branch" >&2
-    exit 1
-    ;;
+  *) env=dev env_file=app.dev.env state_key=dev/terraform.tfstate role=mccorlabs-dev-github-terraform ;;
 esac
 
 if [ -n "$requested" ] && [ "$requested" != "$env" ]; then

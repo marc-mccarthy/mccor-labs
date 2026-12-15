@@ -25,7 +25,7 @@ locals {
   zone_id     = local.manage_zone ? aws_route53_zone.this[0].zone_id : one(data.aws_route53_zone.parent[*].zone_id)
   hostnames   = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
   site_url    = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
-  branch      = var.ENV == "dev" ? "develop" : "main"
+  ci_trust    = var.ENV == "dev" ? { test = "StringLike", ref = "refs/heads/*" } : { test = "StringEquals", ref = "refs/heads/main" }
   with_evals  = local.has_domain && var.ENV == "prod"
   basic_auth  = var.BASIC_AUTH_USER == "" ? "" : base64encode("${var.BASIC_AUTH_USER}:${var.BASIC_AUTH_PASSWORD}")
   ses_identity_arn = (local.manage_zone

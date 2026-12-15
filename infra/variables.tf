@@ -15,7 +15,7 @@ variable "PROJECT" {
 }
 
 variable "ENV" {
-  description = "prod or dev. Picks the branch the CI roles trust, whether evals exist and whether the weekly digest is sent; also the Env cost tag."
+  description = "prod or dev. Picks which branches the CI roles trust (main, or every branch for dev), whether evals exist and whether the weekly digest is sent; also the Env cost tag."
   type        = string
   default     = "prod"
 

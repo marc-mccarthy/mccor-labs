@@ -15,8 +15,8 @@ override_data {
 }
 
 override_data {
-  target = data.aws_iam_policy_document.github_assume["develop"]
-  values = { json = "{\"Sid\":\"develop\"}" }
+  target = data.aws_iam_policy_document.github_assume["dev"]
+  values = { json = "{\"Sid\":\"dev\"}" }
 }
 
 variables {
@@ -37,17 +37,17 @@ run "ci_roles_per_branch" {
   assert {
     condition = anytrue([
       for c in data.aws_iam_policy_document.github_assume["main"].statement[0].condition :
-      c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:owner@1/repo@2:ref:refs/heads/main"])
+      c.test == "StringEquals" && c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:owner@1/repo@2:ref:refs/heads/main"])
     ])
     error_message = "The prod role must trust only refs/heads/main."
   }
 
   assert {
     condition = anytrue([
-      for c in data.aws_iam_policy_document.github_assume["develop"].statement[0].condition :
-      c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:owner@1/repo@2:ref:refs/heads/develop"])
+      for c in data.aws_iam_policy_document.github_assume["dev"].statement[0].condition :
+      c.test == "StringLike" && c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:owner@1/repo@2:ref:refs/heads/*"])
     ])
-    error_message = "The dev role must trust only refs/heads/develop."
+    error_message = "The dev role must trust pushes to any branch, as a StringLike on refs/heads/*."
   }
 
   assert {
@@ -56,7 +56,7 @@ run "ci_roles_per_branch" {
   }
 
   assert {
-    condition     = aws_iam_role.terraform.assume_role_policy == "{\"Sid\":\"main\"}" && aws_iam_role.terraform_dev.assume_role_policy == "{\"Sid\":\"develop\"}"
+    condition     = aws_iam_role.terraform.assume_role_policy == "{\"Sid\":\"main\"}" && aws_iam_role.terraform_dev.assume_role_policy == "{\"Sid\":\"dev\"}"
     error_message = "Each CI role must use its own branch's trust document."
   }
 }

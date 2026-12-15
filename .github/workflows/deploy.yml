@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main, develop]
+    branches: ['**', '!dependabot/**']
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -18,7 +18,7 @@ on:
         default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-deploy-${{ github.ref_name }}
+  group: ${{ github.workflow }}-deploy-${{ github.ref_name == 'main' && 'prod' || 'dev' }}
   cancel-in-progress: false
 
 permissions:

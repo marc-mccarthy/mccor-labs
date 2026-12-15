@@ -217,8 +217,8 @@ run "dev_stack_has_no_evals" {
   assert {
     condition = anytrue([
       for c in data.aws_iam_policy_document.github_assume.statement[0].condition :
-      c.test == "StringEquals" && c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && endswith(one(c.values), ":ref:refs/heads/develop")
+      c.test == "StringLike" && c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && endswith(one(c.values), ":ref:refs/heads/*")
     ])
-    error_message = "The dev stack's CI roles must trust only refs/heads/develop."
+    error_message = "The dev stack's CI roles must trust pushes to any branch, as a StringLike on refs/heads/*."
   }
 }

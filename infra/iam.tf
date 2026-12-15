@@ -15,9 +15,9 @@ data "aws_iam_policy_document" "github_assume" {
       values   = ["sts.amazonaws.com"]
     }
     condition {
-      test     = "StringEquals"
+      test     = local.ci_trust.test
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["${var.GITHUB_SUBJECT_PREFIX}:ref:refs/heads/${local.branch}"]
+      values   = ["${var.GITHUB_SUBJECT_PREFIX}:ref:${local.ci_trust.ref}"]
     }
   }
 }

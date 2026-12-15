@@ -100,12 +100,23 @@ Per app:
       `MedicarePRO CRM MCP Server Marc Dev`, its own KV, and its own Access for SaaS app whose
       redirect is the dev `/callback`. `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` use the dev address.
       `PRODUCTION_WRITES_ENABLED=false` by default, because dev talks to the real CRM; the owner
-      flips it for a write test. The repo has no CI, so dev deploys by command. Blocked until the
-      11 uncommitted files in that checkout are committed by whoever is writing them.
+      flips it for a write test. Owned by session `medicarepro-dev-worker-setup`, which built the
+      dev Worker `medicarepro-crm-mcp-server-dev` on its branch `feat/dev-environment`, deployed
+      from `develop`; it has the any-branch rule to apply.
 - [ ] T4. `ourfamilywizard-mcp-server`. Item `OurFamilyWizard MCP Server Dev`, its own KV; the
       Durable Object is per Worker. The repo's rule forbids agents running its code, so the
       assistant writes the files and the owner runs `worker:deploy:dev`. CI there does not deploy,
-      so dev deploys by command. Blocked until its open branch `feat/tracker-colors` finishes.
+      so dev deploys by command.
+  - [x] ST1. KV `ourfamilywizard-mcp-server-dev-oauth` (`1a8a2e119c3a423f8f8a7365c942dcae`) and
+        item "OurFamilyWizard MCP Server Dev": prod fields copied without printing; own
+        `MCP_CONFIRM_SECRET` and `MCP_BLOB_SIGNING_KEY`; `MCP_HOST_CONFIRM_SECRET` and the OFW
+        login are the live values, since both copies use the same account.
+  - [x] ST2. Commit `60023b8` on the open branch `feat/tracker-colors`: `app.dev.env`,
+        `worker:deploy:dev`, README, CLAUDE.md, and a test that `app.dev.env` matches `app.env`
+        (`tests/settings-consistency.test.ts`, 25 of 25 passed). Not pushed; that branch's own work
+        decides when.
+  - [ ] ST3. Owner: `pnpm --dir ~/repos/ourfamilywizard-mcp-server worker:deploy:dev`, then add
+        the dev connector and sign in.
 - [x] T5. `glowsota` (Lit & Found): already deploys dev on every branch except `main`
       (`.github/workflows/ci.yml:99-109`), so nothing changes.
 

@@ -15,12 +15,15 @@ The EC2 mail server is gone and mail runs on the hosted provider ([README](../..
 - The DNS move and the app steps were written on 2026-12-14 and checked by two independent
   reviewers against the live accounts. Their fixes are folded in.
 - The plan was then adjusted for hosted mailboxes. On 2026-12-15 the mail records were compared
-  with `infra/modules/mailserver/main.tf` at `cf188be` and a double `_dmarc` record was fixed. No
-  independent reviewer has checked the mail records yet.
-- Phase 1 starts only after [dev-environment.md](dev-environment.md) reaches `main`. That plan
-  changes the same Terraform files, gates the zone and mail records on `local.manage_zone`, and
-  adds a dev stack whose own records must also exist in the Cloudflare zone. Phase 1 is rewritten
-  against that code before work starts.
+  with the mail module at `cf188be` and a double `_dmarc` record was fixed.
+- On 2026-12-15 Phase 1 was rewritten for [dev-environment.md](dev-environment.md): one Terraform
+  root runs as a prod stack (`local.manage_zone` true) and a dev stack (`dev.mccorlabs.com`, false).
+  It was written against that branch's uncommitted `infra/main.tf`; check it against `main` when
+  that plan merges.
+- No independent reviewer has checked the mail records or the dev-stack changes yet. Both are
+  reviewed before Phase 1 starts.
+- Phase 1 starts only after dev-environment.md reaches `main`, because both change the same
+  Terraform files.
 - Items marked NOT PROVEN are settled by the step named next to them.
 
 ## Why DNS has to move
@@ -46,7 +49,7 @@ Namecheap stays the registrar. Only the name servers change.
   makes the ACM certificate fail to renew without warning.
 - **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set, otherwise
   `<WORKER_NAME>.<ROOT_DOMAIN>`. A dev Worker's name ends in `-dev`, so its hostname follows with
-  no extra setting.
+  no extra setting. No Worker may take a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
 - **`ROOT_DOMAIN` lives in each app's own 1Password item**, value `mccorlabs.com`. A shared vault
   is the wrong shape: a 1Password service account's vault access cannot be changed after it is
   created.
@@ -67,39 +70,60 @@ and import it.
 
 ### 1.2 Terraform (assistant)
 
+Two pull requests, in order. Each goes to `develop`, then `develop` → `main`.
+
+- **PR A, prod zone.** The Cloudflare zone and every prod record copy, gated on
+  `local.manage_zone`. The dev stack gets the provider and token but creates no Cloudflare
+  resources, because the zone does not exist until prod applies PR A.
+- **PR B, dev records.** After PR A is applied on `main`: the dev stack looks the zone up and
+  writes its own `dev` site record and ACM validation records into it.
+
 Files:
 
-- `app.env`: `TF_VAR_CLOUDFLARE_ACCOUNT_ID` and `TF_VAR_CLOUDFLARE_API_TOKEN`. They must be
-  `TF_VAR_` lines, because CI passes only those to the plan (`.github/workflows/deploy.yml:133`).
-- `package.json:16-17`: add `-u TF_VAR_CLOUDFLARE_API_TOKEN` so the token never reaches the
-  Next.js build.
+- `app.env` and `app.dev.env`: `TF_VAR_CLOUDFLARE_ACCOUNT_ID` and `TF_VAR_CLOUDFLARE_API_TOKEN`,
+  pointing at each file's own 1Password item ("McCor Labs" and "McCor Labs Dev"). They must be
+  `TF_VAR_` lines, because CI passes only those to the plan.
+- The script that strips secrets before the Next.js build (`scripts/with-env.sh` after
+  dev-environment T5): also strip `TF_VAR_CLOUDFLARE_API_TOKEN`.
 - `infra/main.tf`, `infra/variables.tf`: the provider, pinned to `~> 5.30.0`, and two variables
   with the token marked `sensitive`. Version 5.26 had a bug in `cloudflare_dns_record` that 5.30.0
-  fixed.
-- `infra/dns.tf`: the zone, the site records and CAA.
-- `infra/modules/certificate/main.tf`, `infra/modules/mailserver/main.tf`: Cloudflare copies of
-  their records.
+  fixed. A local `cloudflare_zone_id` that both stacks use.
+- `infra/dns.tf`: the zone, the parent-zone lookup, the site records and CAA.
+- `infra/modules/certificate/main.tf`, `infra/modules/mail/main.tf`: Cloudflare copies of their
+  records, with a new `cloudflare_zone_id` input.
 - `infra/outputs.tf`: `cloudflare_name_servers`.
-- `infra/tests/*.tftest.hcl` and `infra/modules/mailserver/tests/mailserver.tftest.hcl`: add
+- `infra/tests/*.tftest.hcl` and `infra/modules/mail/tests/mail.tftest.hcl`: add
   `mock_provider "cloudflare" {}` and the new variables. Assert that the site, validation and
-  signing records have `proxied == false`, and that CAA includes `amazon.com`.
+  signing records have `proxied == false`, and that CAA includes `amazon.com`. In dev mode, assert
+  no zone, no CAA and exactly one site record.
 - `infra/.terraform.lock.hcl`: refresh for macOS and Linux.
+
+The root code as of PR A. The `parent` lookup is the part PR B adds.
 
 ```hcl
 provider "cloudflare" { api_token = var.CLOUDFLARE_API_TOKEN }
 
+locals {
+  cloudflare_zone_id = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
+}
+
 resource "cloudflare_zone" "this" {
-  count   = local.has_domain ? 1 : 0
+  count   = local.manage_zone ? 1 : 0
   account = { id = var.CLOUDFLARE_ACCOUNT_ID }
-  name    = var.DOMAIN_NAME
+  name    = local.zone_name
   type    = "full"
 
   lifecycle { prevent_destroy = true }
 }
 
+data "cloudflare_zone" "parent" {
+  count  = local.has_domain && !local.manage_zone ? 1 : 0
+  filter = { name = local.zone_name }
+}
+
 resource "cloudflare_dns_record" "site" {
-  for_each = local.has_domain ? toset(local.hostnames) : toset([])
-  zone_id  = cloudflare_zone.this[0].id
+  for_each = local.manage_zone ? toset(local.hostnames) : toset([])
+  zone_id  = local.cloudflare_zone_id
   name     = each.value
   type     = "CNAME"
   content  = module.site.distribution_domain_name
@@ -108,26 +132,28 @@ resource "cloudflare_dns_record" "site" {
 }
 
 resource "cloudflare_dns_record" "caa" {
-  for_each = local.has_domain ? {
+  for_each = local.manage_zone ? {
     amazon      = ["issue", "amazon.com"]
     letsencrypt = ["issue", "letsencrypt.org"]
     google      = ["issue", "pki.goog; cansignhttpexchanges=yes"]
     sslcom      = ["issue", "ssl.com"]
     nowildcard  = ["issuewild", ";"]
   } : {}
-  zone_id = cloudflare_zone.this[0].id
-  name    = var.DOMAIN_NAME
+  zone_id = local.cloudflare_zone_id
+  name    = local.zone_name
   type    = "CAA"
   ttl     = 3600
   data    = { flags = 0, tag = each.value[0], value = each.value[1] }
 }
 ```
 
-In the certificate module:
+In the certificate module, with a bool input `cloudflare_records` (root passes
+`local.manage_zone`). It is a bool, not a null check on the zone ID, because the zone ID is unknown
+until the first apply and `for_each` must be known at plan time.
 
 ```hcl
 resource "cloudflare_dns_record" "validation" {
-  for_each = { for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => o }
+  for_each = var.cloudflare_records ? { for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => o } : {}
   zone_id  = var.cloudflare_zone_id
   name     = trimsuffix(each.value.resource_record_name, ".")
   type     = "CNAME"
@@ -179,9 +205,16 @@ resource "cloudflare_dns_record" "dmarc" {
 }
 ```
 
-These mirror the Route 53 records in `infra/modules/mailserver/main.tf`: `_dmarc` is left out of
+These mirror the Route 53 records in `infra/modules/mail/main.tf`: `_dmarc` is left out of
 `mail_cname` and gets its own record, a CNAME when `MAIL_CNAMES` has a `_dmarc` entry, otherwise
-the default TXT policy. Copy the three SES signing CNAMEs and BIMI the same way, all DNS-only.
+the default TXT policy. Copy the three SES signing CNAMEs and BIMI the same way, all DNS-only. The
+mail module runs only on the prod stack (`count = local.manage_zone ? 1 : 0`), so it needs no gate
+of its own.
+
+PR B changes three things: the site records' gate and the certificate module's
+`cloudflare_records` input go from `local.manage_zone` to `local.has_domain`, and the
+`data.cloudflare_zone.parent` lookup is added. The dev stack then owns `dev.mccorlabs.com` and its
+validation record in the Cloudflare zone. PR B must be applied before Phase 2.
 
 Why CAA gains two entries: Worker custom domains use Advanced Certificates, and Cloudflare adds its
 own CAA records only for Universal SSL. `pki.goog` and `ssl.com` are added so those certificates
@@ -189,9 +222,12 @@ can be issued. Side effect: once the zone has any CAA record, Cloudflare adds hi
 allow wildcard certificates, so `issuewild ";"` no longer blocks them. Update the wording in
 `docs/plans/open-work.md` and the test message to match.
 
-Before merging, run `./infra/deploy.sh plan` from the laptop to prove the token and the provider
-work. Merge this phase on its own, with no site change in the same push, because website deploys
-depend on Cloudflare from here on.
+Before merging each PR, run `./infra/deploy.sh plan` from the laptop for both stacks
+(`APP_ENV=dev` and prod) to prove the token and the provider work. Merge each PR on its own, with
+no site change in the same push, because website deploys depend on Cloudflare from here on.
+
+NOT PROVEN: that `data.cloudflare_zone` with `filter = { name = ... }` finds a zone that is still
+pending. PR B's dev plan settles it.
 
 The plan guard blocks only deletes (`scripts/plan-guard.sh:4`), so this phase passes CI with no
 allowlist change.
@@ -201,10 +237,11 @@ allowlist change.
 - A second `terraform plan` shows no changes. If the TXT records show drift, adjust the quoting.
 - For every record name, `dig +short @<cloudflare name server> <name> <type>` equals
   `dig +short @ns-232.awsdns-29.com <name> <type>`. The names: MX, apex TXT, `_dmarc`,
-  `default._bimi`, the three SES signing names, the three mail provider signing names and the two
-  ACM validation names.
+  `default._bimi`, the three SES signing names, the three mail provider signing names, the two
+  prod ACM validation names, `dev` and dev's ACM validation name.
 - `curl -sI --resolve mccorlabs.com:443:$(dig +short @<cloudflare name server> mccorlabs.com A | head -1) https://mccorlabs.com/`
-  returns 200. Repeat for `www`.
+  returns 200. Repeat for `www`. For `dev.mccorlabs.com`, expect 401 without the password and 200
+  with it.
 
 NOT PROVEN: that a pending zone answers the apex with flattened addresses. The `curl` check above
 settles it. **Stop rule: if it fails, do not switch name servers.**
@@ -361,9 +398,13 @@ Empty `ROOT_DOMAIN` and redeploy. The `workers.dev` address never stopped workin
 
 ## Phase 4: remove Route 53
 
-About a week after the name server switch.
+About a week after the name server switch. Dev goes first, because Route 53 refuses to delete a
+zone that still holds dev's records.
 
-- Delete `aws_route53_record.site`, `aws_route53_record.caa`, the certificate module's Route 53
+- Dev stack: delete its Route 53 site and validation records and `data.aws_route53_zone.parent`,
+  through the allowlist. `ROUTE53_ZONE_NAME` stays as the parent zone's name, which the Cloudflare
+  lookup still uses. Apply dev before the prod change below.
+- Prod stack: delete `aws_route53_record.site`, `aws_route53_record.caa`, the certificate module's Route 53
   `validation` records, the mail module's Route 53 records and `aws_route53_zone.this[0]`. List
   each exact address in `infra/destroy-allowlist.txt` for this one apply.
 - Point `validation_record_fqdns` at the Cloudflare records.

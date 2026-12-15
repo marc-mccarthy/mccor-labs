@@ -86,8 +86,3 @@ module "site" {
   api_origins       = local.has_domain ? module.lab_api[0].api_origins : []
   api_function_arns = local.has_domain ? module.lab_api[0].function_arns : {}
 }
-
-moved {
-  from = module.mailserver
-  to   = module.mail
-}

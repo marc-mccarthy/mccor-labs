@@ -34,7 +34,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      env: ${{ steps.resolve.outputs.env }}
       branch: ${{ steps.resolve.outputs.branch }}
       env_file: ${{ steps.resolve.outputs.env_file }}
       state_key: ${{ steps.resolve.outputs.state_key }}

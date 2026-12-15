@@ -92,18 +92,18 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 ### T4. CI
 
-- [ ] ST1. `scripts/resolve-env.sh` and `scripts/resolve-env.test.sh`: `main` gives `prod`,
+- [x] ST1. `scripts/resolve-env.sh` and `scripts/resolve-env.test.sh`: `main` gives `prod`,
       `app.env`, `terraform.tfstate`, `mccorlabs-github-terraform`; `develop` gives `dev`,
       `app.dev.env`, `dev/terraform.tfstate`, `mccorlabs-dev-github-terraform`; any other branch
       fails; a dispatch `env` input must match the branch.
-- [ ] ST2. `deploy.yml`: push triggers for `main` and `develop`, dispatch `env` input, a `resolve`
+- [x] ST2. `deploy.yml`: push triggers for `main` and `develop`, dispatch `env` input, a `resolve`
       job, the ancestor check on the resolved branch, the resolved env file for build and plan,
-      `init -backend-config="key=<state_key>"`, the role from resolve, a concurrency group per env.
-- [ ] ST3. Dev live checks: with the password, `/` returns 200 and the robots line is present;
+      `init -backend-config="key=<state_key>"`, the role from resolve, a concurrency group per branch.
+- [x] ST3. Dev live checks: with the password, `/` returns 200 and the robots line is present;
       without it, `/` and `POST /api/feedback` return 401. Prod checks unchanged.
-- [ ] ST3a. The dev terraform job sets no `environment:`: the dev role trusts only the
+- [x] ST3a. The dev terraform job sets no `environment:`: the dev role trusts only the
       `refs/heads/develop` subject, and an environment would change the subject.
-- [ ] ST4. `terraform.yml` also runs `resolve-env.test.sh`, on changes to that script or
+- [x] ST4. `terraform.yml` also runs `resolve-env.test.sh`, on changes to that script or
       `deploy.yml`; `eval.yml` unchanged; `ci.yml` already runs on PRs to any base.
 
 ### T5. Local tooling

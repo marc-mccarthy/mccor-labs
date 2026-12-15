@@ -18,21 +18,8 @@ instead of creating one. This plan closes LBG's gaps:
 - LBG's zone, `www` and basic-auth logic are untested. Here each gets a test.
 
 Owner decisions (2026-12-15): dev first, then live; password on the dev API too; the assistant
-finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Password item.
-
-## M0. Finish the hosted-mailboxes move
-
-- [x] T1. Local guarded plan: exactly 46 destroys, guard passed.
-- [x] T2. Merge B, PR #73 (merged 2026-12-15).
-  - [x] ST1. Checks: "0 added, 0 changed, 46 destroyed"; instance terminated; no addresses, VPCs,
-        health checks or snapshot policies; 7 alarms; relay user gone; SES DKIM `SUCCESS`; the owner
-        confirmed the contact form arrives.
-  - [x] ST2. Branch deleted locally and remotely; `main` pulled.
-- [x] T3. Step 8: the 56 old snapshots were deleted on the owner's instruction (session
-      glowsota-dc).
-- [x] T4. Merge C, PR #74 (merged 2026-12-15, `cf188be`): empty allowlist, `random` provider
-      dropped, lasting design moved to [README](../../README.md#mail), old plan deleted. The fields
-      `MAILBOXES`, `INSTANCE_TYPE` and `MAIL_VOLUME_GB` are removed from 1Password.
+creates the "McCor Labs Dev" 1Password item. The mail removal that had to come first is done
+(PRs #73 and #74; see [README](../../README.md#mail)).
 
 ## M1. Dev environment (branch `feat/dev-environment`)
 
@@ -204,7 +191,4 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - That deleting the `authorization` header in the viewer function is enough for Lambda OAC. If
   dev's `POST /api/feedback` with the password fails at T8.ST7, fall back to an open dev API like
   LBG and tell the owner.
-- That `op run` resolves an empty 1Password field to an empty value rather than failing. The prod
-  item's `BASIC_AUTH_*` fields are empty, and the deploy job's live check reads them. The first
-  prod plan or deploy after T6 settles it.
 - That the browser resends basic-auth credentials on the site's `fetch` calls. Checked at T8.ST7.

@@ -258,30 +258,34 @@ jobs:
           ENV_FILE: src/${{ needs.resolve.outputs.env_file }}
         run: |
           set -euo pipefail
-          { grep -E '^TF_VAR_BASIC_AUTH_(USER|PASSWORD)=' "$ENV_FILE" || true; } >"$RUNNER_TEMP/auth.env"
+          grep -E '^TF_VAR_BASIC_AUTH_(USER|PASSWORD)=' "$ENV_FILE" >"$RUNNER_TEMP/auth.env" || [ $? -eq 1 ]
           op run --no-masking --env-file="$RUNNER_TEMP/auth.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN bash -c '
             set -euo pipefail
-            cfg="$RUNNER_TEMP/curl.cfg"
-            install -m 600 /dev/null "$cfg"
+            hdr="$RUNNER_TEMP/auth.hdr"
+            auth=()
             if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
               echo "::add-mask::$TF_VAR_BASIC_AUTH_PASSWORD"
-              printf "user = \"%s:%s\"\n" "$TF_VAR_BASIC_AUTH_USER" "$TF_VAR_BASIC_AUTH_PASSWORD" >"$cfg"
+              token=$(printf "%s:%s" "$TF_VAR_BASIC_AUTH_USER" "$TF_VAR_BASIC_AUTH_PASSWORD" | base64 -w0)
+              echo "::add-mask::$token"
+              install -m 600 /dev/null "$hdr"
+              printf "Authorization: Basic %s\n" "$token" >"$hdr"
+              auth=(-H "@$hdr")
             fi
             code=000
             for i in $(seq 1 30); do
-              code=$(curl -sS -K "$cfg" --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/" || echo 000)
+              code=$(curl -sS "${auth[@]}" --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/" || echo 000)
               test "$code" = 200 && break
               sleep 10
             done
             test "$code" = 200 || { echo "::error::$SITE returned $code" >&2; exit 1; }
-            curl -fsS -K "$cfg" --max-time 20 "$SITE/robots.txt" | grep -qF "Sitemap: $SITE/sitemap.xml"
+            curl -fsS "${auth[@]}" --max-time 20 "$SITE/robots.txt" | grep -qF "Sitemap: $SITE/sitemap.xml"
             font=$(grep -oE "/fonts/[^\"]+\.woff2" out/index.html | head -n 1)
             test -n "$font" || { echo "::error::no font reference in out/index.html" >&2; exit 1; }
-            curl -fsSI -K "$cfg" --max-time 20 "$SITE$font" | grep -i "^cache-control:" | grep -q immutable
+            curl -fsSI "${auth[@]}" --max-time 20 "$SITE$font" | grep -i "^cache-control:" | grep -q immutable
             if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
               page=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/")
               api=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" -X POST "$SITE/api/feedback")
               test "$page" = 401 || { echo "::error::$SITE/ without the password returned $page, not 401" >&2; exit 1; }
               test "$api" = 401 || { echo "::error::POST $SITE/api/feedback without the password returned $api, not 401" >&2; exit 1; }
             fi
-            rm -f "$cfg"'
+            rm -f "$hdr"'

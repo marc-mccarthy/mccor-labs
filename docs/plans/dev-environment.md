@@ -122,7 +122,7 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - [ ] ST2. Create "McCor Labs Dev" in vault "McCor Labs" with `op`: prod fields copied; changed
       `NAME=mccorlabs-dev`, `ENV=dev`, `DOMAIN_NAME=dev.mccorlabs.com`,
       `ROUTE53_ZONE_NAME=mccorlabs.com`, `NEXT_PUBLIC_GA_ID` empty, `BASIC_AUTH_USER=dev`, a
-      generated 24-character `BASIC_AUTH_PASSWORD`; `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and
+      generated 24-character letters-and-digits `BASIC_AUTH_PASSWORD`; `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and
       `MAIL_VERIFY_TXT` empty; `MAIL_MX` and `MAIL_CNAMES` set to `{}`, because Terraform reads an
       empty map setting as a syntax error, and every key must exist for `op run`. Field names shown
       to the owner before writing, never values.
@@ -184,6 +184,13 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - Ruling: the module's `basic_auth` input is sensitive, so plan output hides the viewer function's
   code on both stacks; read code diffs with `terraform show -json` (cost if wrong: a reviewer misses
   a function change in CI logs).
+- Ruling: deploys queue per branch, not per environment; each branch maps to exactly one
+  environment and `resolve-env.sh` refuses any other branch, so the two are the same (cost if wrong:
+  dev and prod Terraform runs overlap; separate state keys and locks keep that safe).
+- Ruling: prod's live check now reads its `BASIC_AUTH_*` fields through 1Password after the sync, so
+  a 1Password outage can turn a finished prod deploy red (cost if wrong: rerun the job).
+- Ruling: the live check sends the dev password as a base64 `Authorization` header from a 0600 file,
+  not a curl config, so any password character works (cost if wrong: none).
 - Ruling: the `BASIC_AUTH_*` variables land in T2, where they are first used, not T1, because the
   lint hook rejects declared but unused variables (cost if wrong: none; one task later).
 - Ruling: promotion PRs use `gh pr create --base develop|main`; the global `/merge-to-main` skill

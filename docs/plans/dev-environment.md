@@ -75,7 +75,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 - [x] ST1. `infra/bootstrap/iam.tf` adds `${NAME}-dev-github-terraform`, trusting only
       `refs/heads/develop`, with AdministratorAccess like prod's role.
-- [ ] ST2. Laptop plan of bootstrap shows 2 adds (the dev role and its attachment), 3 tag-only
+- [x] ST2. Laptop plan of bootstrap shows 2 adds (the dev role and its attachment), 3 tag-only
       updates already pending since commit ed53896 (Project `mccorlabs` to `mccor-labs`, plus `Env`),
       which no one applied, and the state bucket policy shown as known after apply because its
       policy document depends on the bucket; its content does not change. Apply only on the owner's
@@ -140,10 +140,10 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 ### T8. Rollout
 
-- [ ] ST1. Tests for the changed files only; `terraform fmt`, `validate`, `tflint`.
-- [ ] ST2. Laptop plan against prod state: the topic moves, no destroys or replaces.
-- [ ] ST3. Bootstrap apply from the laptop, on the owner's OK.
-- [ ] ST4. Create `develop` from `main` and push it. Nothing deploys yet.
+- [x] ST1. Tests for the changed files only; `terraform fmt`, `validate`, `tflint`.
+- [x] ST2. Laptop plan against prod state: the topic moves, no destroys or replaces.
+- [x] ST3. Bootstrap apply from the laptop, on the owner's OK.
+- [x] ST4. Create `develop` from `main` and push it. Nothing deploys yet.
 - [ ] ST5. PR `feat/dev-environment` → `develop`, merged. CI builds dev from nothing and writes the
       `dev.mccorlabs.com` A/AAAA and ACM validation records into the existing zone. Nothing to do
       in Route 53 by hand.

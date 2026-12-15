@@ -136,6 +136,8 @@ jobs:
       deploy_role_arn: ${{ steps.out.outputs.deploy_role_arn }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: api
@@ -245,6 +247,7 @@ jobs:
             --cache-control "public, max-age=0, s-maxage=86400, must-revalidate"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.ref || github.sha }}
           path: src
           sparse-checkout: |
             app.env
@@ -261,6 +264,7 @@ jobs:
           op run --no-masking --env-file="$RUNNER_TEMP/auth.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN bash -c '
             set -euo pipefail
             hdr="$RUNNER_TEMP/auth.hdr"
+            trap "rm -f \"\$hdr\"" EXIT
             auth=()
             if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
               echo "::add-mask::$TF_VAR_BASIC_AUTH_PASSWORD"
@@ -286,5 +290,4 @@ jobs:
               api=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" -X POST "$SITE/api/feedback")
               test "$page" = 401 || { echo "::error::$SITE/ without the password returned $page, not 401" >&2; exit 1; }
               test "$api" = 401 || { echo "::error::POST $SITE/api/feedback without the password returned $api, not 401" >&2; exit 1; }
-            fi
-            rm -f "$hdr"'
+            fi'

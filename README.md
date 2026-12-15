@@ -128,7 +128,7 @@ One Terraform root runs twice. Each environment has its own branch, settings fil
 - Feature PRs go to `develop`, which deploys dev. A `develop` → `main` PR promotes the same code to prod.
 - The prod stack owns the Route 53 zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ROUTE53_ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
-- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the same fields as prod, except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
+- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
 - Anyone who can push to `develop` gets an admin role in the account, so only the owner pushes there.
 
 ## Deploying
@@ -158,7 +158,7 @@ If `terraform init` changes `infra/.terraform.lock.hcl` or
 
 ## Deleting
 
-Both stacks are removed from your laptop only: `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Remove dev first. Its records sit in the prod zone, and Route 53 refuses to delete a zone that still holds them. Build the API packages first with `pnpm -F api build`; the apply and destroy steps hash them. Each site bucket refuses to be deleted while it holds files, so each block turns that protection off first, then destroys.
+The prod and dev copies of the main stack are removed from your laptop only: `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Remove dev first. Its records sit in the prod zone, and Route 53 refuses to delete a zone that still holds them. Build the API packages first with `pnpm -F api build`; the apply and destroy steps hash them. Each site bucket refuses to be deleted while it holds files, so each block turns that protection off first, then destroys.
 
 The dev stack holds no zone and no mail records. It holds the dev site and its API, its certificate and records in the prod zone, its alerts topic and its CI deploy role:
 
@@ -256,7 +256,8 @@ seconds. When a commit touches `.tf` files it also runs `terraform fmt`,
 `terraform validate` and tflint. `git push` runs the full gate: type-check, lint,
 format check, unit tests, a production build, smoke tests and the Terraform
 format check, validate and tflint. CI (`.github/workflows/ci.yml`) runs the same
-site checks and the full end-to-end suite on every pull request; a deploy reruns
+site and API checks and the full end-to-end suite on every pull request that
+changes more than docs; a deploy reruns
 the site checks without the end-to-end suite. `.github/workflows/terraform.yml`
 runs the Terraform checks, the script tests and a trivy scan of `infra` on pull
 requests that touch them. To run most of the site checks by hand:
@@ -325,7 +326,7 @@ deploy workflow run, first). `publish` then:
   `robots.txt` and `metadataBase` always name the right host.
 - Vets the snapshot with `infra/publish-guard.sh` before uploading, and refuses
   on a symlink, a dotfile, a file type outside the allowed list (html, txt, js,
-  css, json, xml, woff2, webp, avif, jpg, svg, mp4, webm, glsl), a file named
+  css, json, xml, woff2, webp, avif, jpg, svg, mp4, webm, mp3, glsl), a file named
   like one in `rejected-media/`, or any git-ignored file under `app/web/public`.
   It also refuses if `index.html` or `404.html` is missing, or if `robots.txt`
   doesn't name this site's sitemap.

@@ -51,7 +51,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
       `develop`); `lab.tftest.hcl` asserts on the name-derived path; `mail.tftest.hcl` for
       the topic move.
 
-- [ ] ST10. Owner decision: the dev stack's weekly feedback digest email is off. `lab_api` takes
+- [x] ST10. Owner decision: the dev stack's weekly feedback digest email is off. `lab_api` takes
       `digest_enabled` (default true) and sets the schedule `DISABLED` when false; the root passes
       `ENV == "prod"`. Prod's schedule is unchanged. Tests in `digest.tftest.hcl`.
 
@@ -129,10 +129,10 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 ### T7. Docs (same commit as the code each describes)
 
-- [ ] ST1. `README.md`: an "Environments" section; Deploying, Running locally and Layout updated;
+- [x] ST1. `README.md`: an "Environments" section; Deploying, Running locally and Layout updated;
       the stale Checks text fixed.
-- [ ] ST2. `CLAUDE.md` repo fact: feature PRs target `develop`; `develop` → `main` promotes.
-- [ ] ST3. `architecture-drift.md`: replace "no … environments" with a ruling for one root and two
+- [x] ST2. `CLAUDE.md` repo fact: feature PRs target `develop`; `develop` → `main` promotes.
+- [x] ST3. `architecture-drift.md`: replace "no … environments" with a ruling for one root and two
       state keys.
 - [x] ST4. `app-subdomains.md` covers the dev stack (Phase 1.2 PR B, 1.3 dev checks, Phase 4
       Route 53 removal, `dev` reserved). Written by the app-subdomains session, which owns that
@@ -173,7 +173,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
   prod).
 - Ruling: dev's spend brake measures account-wide spend at 24 USD, like prod's (cost if wrong: dev
   Lambdas stop when prod spend alone crosses the line).
-- Ruling: the dev stack keeps the digest Lambda but disables its weekly schedule, so the owner gets one Monday email, from prod (cost if wrong: re-enable with one variable).
+- Ruling: the dev stack keeps the digest Lambda but disables its weekly schedule, so the owner gets one Monday email, from prod (cost if wrong: change the `digest_enabled` expression in `infra/main.tf`).
 - Ruling: `www` exists only on the stack that owns the zone (cost if wrong: a later flag).
 - Ruling: the dev password is rendered into the CloudFront function code, so anyone with read
   access to CloudFront or the Terraform state can see it. It guards a dev site, not data (cost if

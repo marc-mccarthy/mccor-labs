@@ -145,10 +145,10 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 - [x] ST1. Tests for the changed files only; `terraform fmt`, `validate`, `tflint`.
 - [x] ST2. Laptop plan against prod state: the topic moves, no destroys or replaces.
 - [x] ST3. Bootstrap apply from the laptop, on the owner's OK.
-- [ ] ST4. The owner moved from `develop` to "any non-main branch" after `develop` was created:
+- [x] ST4. The owner moved from `develop` to "any non-main branch" after `develop` was created:
       re-apply the bootstrap for the new dev role trust (before any push), then delete the remote
       `develop` branch.
-- [ ] ST5. Push `feat/dev-environment`: under the new rule that push deploys dev. CI builds dev from nothing and writes the
+- [x] ST5. Push `feat/dev-environment`: under the new rule that push deploys dev. CI builds dev from nothing and writes the
       `dev.mccorlabs.com` A/AAAA and ACM validation records into the existing zone. Nothing to do
       in Route 53 by hand.
 - [ ] ST6. The owner confirms the dev alerts email subscription.
@@ -203,7 +203,4 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 ## Not proven
 
-- That deleting the `authorization` header in the viewer function is enough for Lambda OAC. If
-  dev's `POST /api/feedback` with the password fails at T8.ST7, fall back to an open dev API like
-  LBG and tell the owner.
 - That the browser resends basic-auth credentials on the site's `fetch` calls. Checked at T8.ST7.

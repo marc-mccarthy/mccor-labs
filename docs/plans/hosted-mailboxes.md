@@ -61,7 +61,8 @@ All addresses start with `module.mailserver[0].`.
 - `aws_ses_domain_identity.main` and `aws_ses_domain_dkim.main`: the contact and digest Lambdas
   send through them (`infra/modules/lab_api/main.tf:87`).
 - `aws_route53_record.dkim[0..2]`: the three SES signing records.
-- `aws_route53_record.dmarc` and `aws_route53_record.bimi`: unchanged.
+- `aws_route53_record.dmarc`: now a CNAME to the provider's policy (see DNS records).
+- `aws_route53_record.bimi`: unchanged.
 - `aws_sns_topic.alerts` and `aws_sns_topic_subscription.alerts`: six website alarms publish to
   the topic (`infra/main.tf:64`). Keep the name, or the subscription must be confirmed again.
 - `aws_cloudwatch_metric_alarm.bounces`: still protects contact form sending.
@@ -89,15 +90,20 @@ alarms, the SES relay user and key, the mailbox passwords and their SSM paramete
 | CNAME | `purelymail1._domainkey` | `key1.dkimroot.purelymail.com`                                  | Yes           |
 | CNAME | `purelymail2._domainkey` | `key2.dkimroot.purelymail.com`                                  | Yes           |
 | CNAME | `purelymail3._domainkey` | `key3.dkimroot.purelymail.com`                                  | Yes           |
+| CNAME | `_dmarc`                 | `dmarcroot.purelymail.com`                                      | Yes           |
 
 Source:
 https://support.purelymail.com/support/solutions/articles/159000360245-setting-up-your-custom-domain-dns-records-mx-spf-dkim-dmarc-
 
-- Do not add Purelymail's suggested `_dmarc` CNAME. Terraform owns the DMARC TXT at that name, and
-  a CNAME cannot share a name with a TXT. Purelymail's checker shows a warning, which its page
-  calls normal and safe.
+- **DMARC uses Purelymail's policy** (owner decision, 2026-12-15), so Purelymail's domain check
+  passes on every line. The policy is `v=DMARC1; p=reject; ruf=mailto:dmarc@purelymail.com`: mail
+  that fails is rejected, and reports go to Purelymail, not to the admin mailbox.
+- A `_dmarc` entry in `MAIL_CNAMES` switches it on. Without that entry the module publishes its own
+  policy, `v=DMARC1; p=quarantine; rua=mailto:<admin mailbox>`. A CNAME cannot share a name with a
+  TXT, so one resource holds either form and switching replaces the record.
+- Website mail still passes under `p=reject`: SES signs it as `mccorlabs.com`.
 - The Purelymail signing names do not clash with the three SES names.
-- NOT PROVEN: that Purelymail's checker accepts `-all`. Its sample uses `~all`. Settled in step 4.
+- Purelymail's checker accepts the `-all` SPF ending (confirmed 2026-12-15).
 
 ## Settings
 
@@ -107,7 +113,7 @@ New fields in the 1Password item `McCor Labs/McCor Labs`, each with a `TF_VAR_` 
 | ------------------ | ------------------------------- | -------------------------------------- |
 | `MAIL_MX`          | `map(number)`, host to priority | `{ "mailserver.purelymail.com" = 50 }` |
 | `MAIL_SPF_INCLUDE` | `string`                        | `_spf.purelymail.com`                  |
-| `MAIL_CNAMES`      | `map(string)`, label to target  | the three signing records above        |
+| `MAIL_CNAMES`      | `map(string)`, label to target  | the four CNAME records above           |
 | `MAIL_VERIFY_TXT`  | `string`                        | `purelymail_ownership_proof=<code>`    |
 
 The fields must exist before each merge. CI resolves every `TF_VAR_` line with `op run`

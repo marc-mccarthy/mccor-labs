@@ -107,3 +107,13 @@ run "site_sending_kept" {
     error_message = "The SES bounce alarm must keep its name and publish to the topic it is given."
   }
 }
+
+run "spf_include_required" {
+  command = plan
+
+  variables {
+    spf_include = ""
+  }
+
+  expect_failures = [var.spf_include]
+}

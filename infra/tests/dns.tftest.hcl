@@ -143,6 +143,11 @@ run "dev_writes_into_the_parent_zone" {
   }
 
   assert {
+    condition     = local.zone_name == "example.com"
+    error_message = "The dev stack's contact mail must come from and go to the parent domain."
+  }
+
+  assert {
     condition     = length(aws_sns_topic.alerts) == 1 && aws_sns_topic.alerts[0].name == "t-mail-alerts"
     error_message = "The dev stack must still get its own alerts topic."
   }

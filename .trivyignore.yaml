@@ -6,7 +6,7 @@ misconfigurations:
     paths: ['**/modules/static_site/**']
     statement: The site bucket holds public site files; default SSE-S3 applies and a customer-managed KMS key adds cost without benefit.
   - id: AVD-AWS-0095
-    paths: ['**/modules/mail/**']
+    paths: ['**/alerts.tf']
     statement: The alert topic carries alarm text only, so it is left unencrypted.
   - id: AVD-AWS-0132
     paths: ['**/bootstrap/**']

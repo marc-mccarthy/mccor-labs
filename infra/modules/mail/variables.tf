@@ -31,6 +31,11 @@ variable "mx" {
 variable "spf_include" {
   description = "The mail provider's SPF include, e.g. _spf.example.net. Joined with amazonses.com in the one SPF record."
   type        = string
+
+  validation {
+    condition     = length(var.spf_include) > 0
+    error_message = "spf_include is empty. The SPF record would name no mail provider."
+  }
 }
 
 variable "cnames" {

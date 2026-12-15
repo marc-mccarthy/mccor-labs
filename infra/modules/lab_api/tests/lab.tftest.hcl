@@ -126,7 +126,7 @@ run "kill_flag_and_logs" {
 
   assert {
     condition     = aws_ssm_parameter.lab_enabled.name == "/t/labs/should-this-be-ai/enabled" && aws_ssm_parameter.lab_enabled.value == "false"
-    error_message = "The kill flag must start off at the fixed parameter name."
+    error_message = "The kill flag must start off, at a path built from the name."
   }
 
   assert {

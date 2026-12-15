@@ -41,9 +41,8 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - [ ] ST1. Variables in `infra/variables.tf`:
   - `ENV`: validated to `prod|dev` (today a tag only).
   - `ROUTE53_ZONE_NAME`: default `""`; required when ENV is dev; must be a parent of DOMAIN_NAME.
-  - `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD`: both set or both empty; required when ENV is dev;
-    password at least 16 characters.
-  - `MAIL_*`: empty defaults, enforced only when the zone is managed.
+  - `MAIL_*`: empty defaults, enforced only when the zone is managed (the mail module rejects an
+    empty MX or SPF include).
 - [ ] ST2. Locals in `infra/main.tf`: `manage_zone = has_domain && ROUTE53_ZONE_NAME == ""`;
       `zone_id` from `aws_route53_zone.this` or a new `data.aws_route53_zone.parent`; `hostnames`
       gets `www.` only when `manage_zone`; `branch = ENV == "dev" ? "develop" : "main"`.
@@ -67,7 +66,9 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 ### T2. `static_site` module: password on pages and API
 
-- [ ] ST1. Input `basic_auth` (base64 of `user:pass`, or `""`). When set, `viewer_request.js.tftpl`
+- [ ] ST1. Variables `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` in `infra/variables.tf`: both set
+      or both empty; required when ENV is dev; password at least 16 characters.
+- [ ] ST1a. Input `basic_auth` (base64 of `user:pass`, or `""`). When set, `viewer_request.js.tftpl`
       returns 401 with `WWW-Authenticate: Basic` unless the header matches, before any redirect.
       For `/api/` paths it deletes the `authorization` header after the check and returns the
       request.
@@ -126,9 +127,9 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - [ ] ST2. `CLAUDE.md` repo fact: feature PRs target `develop`; `develop` → `main` promotes.
 - [ ] ST3. `architecture-drift.md`: replace "no … environments" with a ruling for one root and two
       state keys.
-- [ ] ST4. `app-subdomains.md`: the dev stack creates its own `dev` and ACM-validation records in
-      the Cloudflare zone (Phase 1.2); parity checks for `dev.mccorlabs.com` (1.3); dev's Route 53
-      records removed through the allowlist (Phase 4); the hostname rule reserves `dev`.
+- [x] ST4. `app-subdomains.md` covers the dev stack (Phase 1.2 PR B, 1.3 dev checks, Phase 4
+      Route 53 removal, `dev` reserved). Written by the app-subdomains session, which owns that
+      file: commits c7ea71f and 38e846f.
 
 ### T8. Rollout
 
@@ -143,6 +144,8 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - [ ] ST7. Browser check on dev: password prompt, contact form sends, feedback posts. The lab
       switch starts off.
 - [ ] ST8. PR `develop` → `main`; its prod plan shows no destroys; merged; live site unchanged.
+- [ ] ST9. Delete the three `moved` blocks (`infra/main.tf`, `infra/alerts.tf`); they serve only
+      ST8's prod apply. The next prod plan shows 0 changes.
 
 ## M2. App subdomains
 
@@ -164,6 +167,8 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - Ruling: dev's spend brake measures account-wide spend at 24 USD, like prod's (cost if wrong: dev
   Lambdas stop when prod spend alone crosses the line).
 - Ruling: `www` exists only on the stack that owns the zone (cost if wrong: a later flag).
+- Ruling: the `BASIC_AUTH_*` variables land in T2, where they are first used, not T1, because the
+  lint hook rejects declared but unused variables (cost if wrong: none; one task later).
 - Ruling: promotion PRs use `gh pr create --base develop|main`; the global `/merge-to-main` skill
   is unchanged unless the owner asks (cost if wrong: manual PR steps).
 

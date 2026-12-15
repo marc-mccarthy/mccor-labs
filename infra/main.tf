@@ -41,6 +41,10 @@ module "mailserver" {
   alert_email    = var.ALERT_EMAIL
   instance_type  = var.INSTANCE_TYPE
   mail_volume_gb = var.MAIL_VOLUME_GB
+  mx             = var.MAIL_MX
+  spf_include    = var.MAIL_SPF_INCLUDE
+  cnames         = var.MAIL_CNAMES
+  verify_txt     = var.MAIL_VERIFY_TXT
 }
 
 module "certificate" {

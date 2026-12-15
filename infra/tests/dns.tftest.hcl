@@ -69,6 +69,10 @@ variables {
   ADMIN_MAILBOX         = "marcm"
   ALERT_EMAIL           = "alerts@example.com"
   GITHUB_SUBJECT_PREFIX = "repo:owner@1/repo@2"
+  MAIL_MX               = { "mx.example.net" = 50 }
+  MAIL_SPF_INCLUDE      = "_spf.example.net"
+  MAIL_CNAMES           = { "key1._domainkey" = "key1.dkim.example.net" }
+  MAIL_VERIFY_TXT       = "example_ownership_proof=abc123"
 }
 
 run "caa_records" {

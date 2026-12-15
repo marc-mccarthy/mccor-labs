@@ -22,6 +22,11 @@ locals {
   addresses = { for k, v in var.mailboxes : k => "${k}@${var.domain_name}" }
 
   snapshot_tag = "${var.name}-mail"
+
+  apex_txt = compact([
+    "v=spf1 include:${var.spf_include} include:amazonses.com -all",
+    var.verify_txt,
+  ])
 }
 
 resource "aws_ses_domain_identity" "main" {
@@ -314,15 +319,26 @@ resource "aws_route53_record" "mx" {
   name    = var.domain_name
   type    = "MX"
   ttl     = 600
-  records = ["10 ${local.fqdn}"]
+  records = [for host, priority in var.mx : "${priority} ${host}"]
 }
 
+# Route 53 keeps every TXT value at one name in a single record set, so SPF and the ownership value share it.
 resource "aws_route53_record" "spf" {
   zone_id = var.zone_id
   name    = var.domain_name
   type    = "TXT"
   ttl     = 600
-  records = ["v=spf1 include:amazonses.com -all"]
+  records = local.apex_txt
+}
+
+resource "aws_route53_record" "mail_cname" {
+  for_each = var.cnames
+
+  zone_id = var.zone_id
+  name    = "${each.key}.${var.domain_name}"
+  type    = "CNAME"
+  ttl     = 600
+  records = [each.value]
 }
 
 resource "aws_route53_record" "dmarc" {

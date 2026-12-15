@@ -9,6 +9,16 @@ override_data {
   values = { arn = "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com" }
 }
 
+override_data {
+  target = data.aws_iam_policy_document.github_assume["main"]
+  values = { json = "{\"Sid\":\"main\"}" }
+}
+
+override_data {
+  target = data.aws_iam_policy_document.github_assume["develop"]
+  values = { json = "{\"Sid\":\"develop\"}" }
+}
+
 variables {
   NAME                  = "t"
   DOMAIN_NAME           = "example.com"
@@ -43,5 +53,10 @@ run "ci_roles_per_branch" {
   assert {
     condition     = aws_iam_role_policy_attachment.terraform_dev_admin.role == "t-dev-github-terraform"
     error_message = "The dev role must get its policy attachment."
+  }
+
+  assert {
+    condition     = aws_iam_role.terraform.assume_role_policy == "{\"Sid\":\"main\"}" && aws_iam_role.terraform_dev.assume_role_policy == "{\"Sid\":\"develop\"}"
+    error_message = "Each CI role must use its own branch's trust document."
   }
 }

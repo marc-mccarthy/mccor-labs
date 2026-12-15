@@ -82,7 +82,7 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 ### T3. Bootstrap: a dev Terraform role CI can assume
 
-- [ ] ST1. `infra/bootstrap/iam.tf` adds `${NAME}-dev-github-terraform`, trusting only
+- [x] ST1. `infra/bootstrap/iam.tf` adds `${NAME}-dev-github-terraform`, trusting only
       `refs/heads/develop`, with AdministratorAccess like prod's role.
 - [ ] ST2. Laptop plan of bootstrap shows 2 adds (the dev role and its attachment), 3 tag-only
       updates already pending since commit ed53896 (Project `mccorlabs` to `mccor-labs`, plus `Env`),

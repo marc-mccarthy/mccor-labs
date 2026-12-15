@@ -52,6 +52,11 @@ Namecheap stays the registrar. Only the name servers change.
   extra plan: a Worker custom domain gets its own certificate, which covers multi-level subdomains
   (https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates).
   No Worker may take a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
+- **Every app and MCP server has a dev copy, now or later**, following the same pattern as this
+  site's `dev.mccorlabs.com`. A dev copy is a separate Worker named `<app>-dev`, with its own
+  1Password item, so the rule above gives it `dev.<app>.mccorlabs.com` with no extra setting. If
+  that dev item sets `CUSTOM_DOMAIN`, it must be the `dev.` name. Today only `lit-and-found-dev`
+  exists; the other five get their dev hostname when their dev Worker is first deployed.
 - **`ROOT_DOMAIN` lives in each app's own 1Password item**, value `mccorlabs.com`. A shared vault
   is the wrong shape: a 1Password service account's vault access cannot be changed after it is
   created.
@@ -324,6 +329,10 @@ Scripts that call `wrangler deploy` directly pass `--domain <host>` in place of 
 
 ### 3.3 Per app, in this order
 
+Each app's deploy script gets the full rule from 3.1, including the `dev.` branch, even when the
+app has no dev Worker yet. Its first dev deploy then lands on `dev.<app>.mccorlabs.com` with no
+further change. Each script's tests cover both names.
+
 **1. `sleeper-mcp-server`** (no sign-in and no stored data, so nothing can break)
 
 - `app.env`: `ROOT_DOMAIN="op://Sleeper MCP Server/Sleeper MCP Server/ROOT_DOMAIN"`. The file has
@@ -454,9 +463,11 @@ NOT PROVEN: that changing `validation_record_fqdns` plans no replace. If it does
 ## Adding a future app
 
 1. A deploy token with Workers Scripts Edit, plus Zone > Workers Routes > Edit on `mccorlabs.com`.
-2. A `ROOT_DOMAIN` field in the app's 1Password item, and its line in the app's env file.
-3. The two-line rule in the deploy script.
-4. Deploy. The app answers at `<worker-name>.mccorlabs.com`.
+   One token covers both the prod and the dev Worker.
+2. A `ROOT_DOMAIN` field in the app's prod and dev 1Password items, and its line in each env file.
+3. The rule from 3.1 in the deploy script.
+4. Deploy. The prod Worker answers at `<app>.mccorlabs.com`, and the `<app>-dev` Worker at
+   `dev.<app>.mccorlabs.com`.
 
 Nothing changes in this repo.
 

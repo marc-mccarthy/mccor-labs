@@ -88,10 +88,14 @@ Per app:
 - [x] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`. Done 2026-12-15: PR #11
       merged to `main`; the branch push deployed dev, the merge deployed live, both passed, and the
       live protocol test passed 233 of 233. The `develop` branch is deleted.
-- [ ] T2. `mndex-mcp-server`. Dev D1 `mndex-mcp-server-dev` (the deploy applies migrations) and dev
+- [x] T2. `mndex-mcp-server`. Dev D1 `mndex-mcp-server-dev` (the deploy applies migrations) and dev
       KV `mndex-mcp-server-dev-oauth`. Stripe stays empty on dev until Stripe is wired. The ingest
       schedule is the `CRON_SCHEDULE` setting: hourly on live, daily on dev, so dev does not double
-      the load on the public sources (owner decision).
+      the load on the public sources (owner decision). Done 2026-12-15: PR #23 merged to `main`;
+      dev and live deploys passed; the Cloudflare API shows live `0 * * * *` and dev `0 9 * * *`.
+      The `develop` branch is deleted.
+- Both repos leave `dependabot/**` out of the push trigger (Sleeper #12, MNdex #24): Dependabot runs
+  get no 1Password secret, so their deploy would fail.
 - [ ] T3. `medicarepro-crm-mcp-server`, Marc's deployment. `.env.marc-dev` beside `.env.marc`, item
       `MedicarePRO CRM MCP Server Marc Dev`, its own KV, and its own Access for SaaS app whose
       redirect is the dev `/callback`. `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` use the dev address.

@@ -51,6 +51,10 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
       `develop`); `lab.tftest.hcl` asserts on the name-derived path; `mail.tftest.hcl` for
       the topic move.
 
+- [ ] ST10. Owner decision: the dev stack's weekly feedback digest email is off. `lab_api` takes
+      `digest_enabled` (default true) and sets the schedule `DISABLED` when false; the root passes
+      `ENV == "prod"`. Prod's schedule is unchanged. Tests in `digest.tftest.hcl`.
+
 ### T2. `static_site` module: password on pages and API
 
 - [x] ST1. Variables `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` in `infra/variables.tf`: both set
@@ -169,6 +173,7 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
   prod).
 - Ruling: dev's spend brake measures account-wide spend at 24 USD, like prod's (cost if wrong: dev
   Lambdas stop when prod spend alone crosses the line).
+- Ruling: the dev stack keeps the digest Lambda but disables its weekly schedule, so the owner gets one Monday email, from prod (cost if wrong: re-enable with one variable).
 - Ruling: `www` exists only on the stack that owns the zone (cost if wrong: a later flag).
 - Ruling: the dev password is rendered into the CloudFront function code, so anyone with read
   access to CloudFront or the Terraform state can see it. It guards a dev site, not data (cost if

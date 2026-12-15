@@ -73,6 +73,7 @@ module "lab_api" {
   alarm_topic_arn          = aws_sns_topic.alerts[0].arn
   brake_extra_roles        = { for role in aws_iam_role.evals : "evals" => { name = role.name, arn = role.arn } }
   lab_reserved_concurrency = -1
+  digest_enabled           = var.ENV == "prod"
 }
 
 module "site" {

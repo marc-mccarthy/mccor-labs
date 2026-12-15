@@ -277,3 +277,25 @@ run "digest_scheduler_trust" {
     error_message = "The scheduler role may invoke only the digest function."
   }
 }
+
+run "digest_on_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_scheduler_schedule.digest.state == "ENABLED"
+    error_message = "The weekly digest must be on unless switched off."
+  }
+}
+
+run "digest_off_when_disabled" {
+  command = plan
+
+  variables {
+    digest_enabled = false
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.digest.state == "DISABLED"
+    error_message = "With digest_enabled false the weekly schedule must be disabled."
+  }
+}

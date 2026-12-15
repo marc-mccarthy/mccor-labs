@@ -127,6 +127,7 @@ resource "aws_scheduler_schedule" "digest" {
   group_name                   = "default"
   schedule_expression          = "cron(0 8 ? * MON *)"
   schedule_expression_timezone = "America/Chicago"
+  state                        = var.digest_enabled ? "ENABLED" : "DISABLED"
 
   flexible_time_window {
     mode = "OFF"

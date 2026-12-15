@@ -5,6 +5,8 @@ on:
     paths:
       - 'infra/**'
       - 'scripts/plan-guard*'
+      - 'scripts/resolve-env*'
+      - '.github/workflows/deploy.yml'
       - 'app/api/package.json'
       - 'app/api/scripts/**'
       - '.trivyignore.yaml'
@@ -34,6 +36,8 @@ jobs:
         run: terraform fmt -check -recursive infra
       - name: Plan guard test
         run: bash scripts/plan-guard.test.sh
+      - name: Resolve env test
+        run: bash scripts/resolve-env.test.sh
       - name: Publish guard test
         run: bash infra/tests/publish-guard.test.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115

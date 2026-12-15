@@ -103,7 +103,8 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
       without it, `/` and `POST /api/feedback` return 401. Prod checks unchanged.
 - [ ] ST3a. The dev terraform job sets no `environment:`: the dev role trusts only the
       `refs/heads/develop` subject, and an environment would change the subject.
-- [ ] ST4. `eval.yml` and `terraform.yml` unchanged; `ci.yml` already runs on PRs to any base.
+- [ ] ST4. `terraform.yml` also runs `resolve-env.test.sh`, on changes to that script or
+      `deploy.yml`; `eval.yml` unchanged; `ci.yml` already runs on PRs to any base.
 
 ### T5. Local tooling
 

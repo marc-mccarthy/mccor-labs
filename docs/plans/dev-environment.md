@@ -151,8 +151,8 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 - [x] ST5. Push `feat/dev-environment`: under the new rule that push deploys dev. CI builds dev from nothing and writes the
       `dev.mccorlabs.com` A/AAAA and ACM validation records into the existing zone. Nothing to do
       in Route 53 by hand.
-- [ ] ST6. The owner confirms the dev alerts email subscription.
-- [ ] ST7. Browser check on dev: password prompt, contact form sends, feedback posts. The lab
+- [x] ST6. The owner confirms the dev alerts email subscription.
+- [x] ST7. Browser check on dev: password prompt, contact form sends, feedback posts. The lab
       switch starts off.
 - [ ] ST8. PR `feat/dev-environment` → `main`; its prod plan shows no destroys; merged; live site unchanged.
 - [ ] ST9. Delete the three `moved` blocks (`infra/main.tf`, `infra/alerts.tf`); they serve only
@@ -200,7 +200,3 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
   lint hook rejects declared but unused variables (cost if wrong: none; one task later).
 - Ruling: Dependabot branches do not deploy, because their runs get no secrets (cost if wrong: a
   dependency bump is only tested on dev after a person pushes it).
-
-## Not proven
-
-- That the browser resends basic-auth credentials on the site's `fetch` calls. Checked at T8.ST7.

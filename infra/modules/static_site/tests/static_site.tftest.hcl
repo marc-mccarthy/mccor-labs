@@ -281,3 +281,53 @@ run "api_order" {
     error_message = "Each behavior must target its own origin."
   }
 }
+
+run "password_off_by_default" {
+  command = plan
+
+  variables {
+    api_origins       = [{ path_pattern = "/api/contact", function_url_domain = "abc123.lambda-url.us-east-1.on.aws" }]
+    api_function_arns = { contact = "arn:aws:lambda:us-east-1:111111111111:function:t-contact" }
+  }
+
+  assert {
+    condition     = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : length(b.function_association) == 0])
+    error_message = "Without a password the API behaviors must keep no function."
+  }
+
+  assert {
+    condition     = !anytrue([for i in one(aws_cloudfront_response_headers_policy.site.custom_headers_config).items : i.header == "X-Robots-Tag"])
+    error_message = "Without a password the site must not send X-Robots-Tag."
+  }
+
+  assert {
+    condition     = strcontains(aws_cloudfront_function.viewer_request.code, "var BASIC_AUTH = \"\";")
+    error_message = "Without a password the function must carry an empty BASIC_AUTH."
+  }
+}
+
+run "password_on" {
+  command = plan
+
+  variables {
+    aliases           = ["dev.example.com"]
+    basic_auth        = "ZGV2OjAxMjM0NTY3ODlhYmNkZWY="
+    api_origins       = [{ path_pattern = "/api/contact", function_url_domain = "abc123.lambda-url.us-east-1.on.aws" }]
+    api_function_arns = { contact = "arn:aws:lambda:us-east-1:111111111111:function:t-contact" }
+  }
+
+  assert {
+    condition     = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : length(b.function_association) == 1 && one(b.function_association).event_type == "viewer-request"])
+    error_message = "With a password every API behavior must run the viewer-request function."
+  }
+
+  assert {
+    condition     = anytrue([for i in one(aws_cloudfront_response_headers_policy.site.custom_headers_config).items : i.header == "X-Robots-Tag" && i.value == "noindex, nofollow"])
+    error_message = "With a password the site must send X-Robots-Tag: noindex, nofollow."
+  }
+
+  assert {
+    condition     = strcontains(nonsensitive(aws_cloudfront_function.viewer_request.code), "var BASIC_AUTH = \"ZGV2OjAxMjM0NTY3ODlhYmNkZWY=\";")
+    error_message = "With a password the function must carry it."
+  }
+}

@@ -102,3 +102,9 @@ variable "alarm_topic_arn" {
   description = "ARN of the SNS topic every lab_api CloudWatch alarm notifies"
   type        = string
 }
+
+variable "digest_enabled" {
+  description = "Send the weekly feedback digest email. Off on the dev stack, so only prod emails the owner."
+  type        = bool
+  default     = true
+}

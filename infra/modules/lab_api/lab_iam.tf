@@ -6,7 +6,7 @@ resource "aws_cloudwatch_log_group" "lab" {
 }
 
 resource "aws_ssm_parameter" "lab_enabled" {
-  name  = "/mccorlabs/labs/should-this-be-ai/enabled"
+  name  = "/${var.name}/labs/should-this-be-ai/enabled"
   type  = "String"
   value = "false"
 

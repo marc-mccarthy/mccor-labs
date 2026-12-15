@@ -4,17 +4,24 @@ Created: 2026-12-14 · Updated: 2026-12-15
 
 ## Goal
 
-Every Cloudflare app and MCP server answers at `<worker-name>.mccorlabs.com`, with dev copies at
-`<worker-name>-dev.mccorlabs.com`. A new app is one small step. The website stays on AWS under
+Every Cloudflare app and MCP server answers at `<app>.mccorlabs.com`, with dev copies at
+`dev.<app>.mccorlabs.com`. A new app is one small step. The website stays on AWS under
 this repo's Terraform.
-
-The EC2 mail server is gone and mail runs on the hosted provider ([README](../../README.md#mail)).
 
 ## How well this is checked
 
 - The DNS move and the app steps were written on 2026-12-14 and checked by two independent
   reviewers against the live accounts. Their fixes are folded in.
-- The plan was then adjusted for hosted mailboxes; that adjustment is not reviewed.
+- The plan was then adjusted for hosted mailboxes. On 2026-12-15 the mail records were compared
+  with the mail module at `cf188be` and a double `_dmarc` record was fixed.
+- On 2026-12-15 Phase 1 was rewritten for [dev-environment.md](dev-environment.md): one Terraform
+  root runs as a prod stack (`local.manage_zone` true) and a dev stack (`dev.mccorlabs.com`, false).
+  It was written against that branch's uncommitted `infra/main.tf`; check it against `main` when
+  that plan merges.
+- No independent reviewer has checked the mail records or the dev-stack changes yet. Both are
+  reviewed before Phase 1 starts.
+- Phase 1 starts only after dev-environment.md reaches `main`, because both change the same
+  Terraform files.
 - Items marked NOT PROVEN are settled by the step named next to them.
 
 ## Why DNS has to move
@@ -38,62 +45,162 @@ Namecheap stays the registrar. Only the name servers change.
     Terraform never lists app hostnames.
 - **Every AWS-facing and mail record is DNS-only**, never proxied. A proxied validation record
   makes the ACM certificate fail to renew without warning.
-- **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set, otherwise
-  `<WORKER_NAME>.<ROOT_DOMAIN>`. A dev Worker's name ends in `-dev`, so its hostname follows with
-  no extra setting.
+- **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set. Otherwise a prod Worker gets
+  `<WORKER_NAME>.<ROOT_DOMAIN>`, and a dev Worker (name ends in `-dev`) gets
+  `dev.<name without -dev>.<ROOT_DOMAIN>`, so `lit-and-found-dev` answers at
+  `dev.lit-and-found.mccorlabs.com`. Worker names do not change. The two-level dev name needs no
+  extra plan: a Worker custom domain gets its own certificate, which covers multi-level subdomains
+  (https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates).
+  No Worker may take a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
+- **Every app and MCP server has a dev copy, now or later**, following the same pattern as this
+  site's `dev.mccorlabs.com`. A dev copy is a separate Worker named `<app>-dev`, with its own
+  1Password item, so the rule above gives it `dev.<app>.mccorlabs.com` with no extra setting. If
+  that dev item sets `CUSTOM_DOMAIN`, it must be the `dev.` name. Today only `lit-and-found-dev`
+  exists; the other four get their dev hostname when their dev Worker is first deployed (Phase 0).
 - **`ROOT_DOMAIN` lives in each app's own 1Password item**, value `mccorlabs.com`. A shared vault
   is the wrong shape: a 1Password service account's vault access cannot be changed after it is
   created.
 - **`workers_dev` stays on during the move**, so the old addresses keep working.
 
+## Phase 0: dev copies (now, on workers.dev)
+
+Owner decisions (2026-12-15): every app gets a dev copy; a push to any branch except `main`
+deploys dev and `main` deploys live, for every app, MCP server and this site; branches share the
+one dev copy; a dev copy has the same sign-in as its live copy and no extra gate, so
+Claude connectors work on dev; MedicarePRO means Marc's deployment only; OurFamilyWizard and
+MedicarePRO get dev copies too. Dev copies need no DNS, so this phase runs before Phase 1.
+
+The same shape in every repo:
+
+- A 1Password item `<prod item> Dev` in the app's vault: prod fields copied without printing them,
+  then `WORKER_NAME=<app>-dev`, `MCP_URL` at the dev `workers.dev` address, dev storage IDs, and
+  `ROOT_DOMAIN=mccorlabs.com`.
+- `app.dev.env` with the same keys in the same order as `app.env`, pointing at the dev item.
+- A `worker:deploy:dev` script beside `worker:deploy`.
+- Its own storage: every D1, KV and Durable Object is separate from live.
+- CI deploys dev on a push to any branch except `main`, with `app.dev.env`, and smoke-tests the
+  GitHub variable `DEV_MCP_URL`. Dev deploys share one concurrency group, so branches queue.
+  `main` deploys live as before.
+- README and CLAUDE.md say how dev works.
+
+Per app:
+
+- [x] T1. `sleeper-mcp-server`. No storage. Item `Sleeper MCP Server Dev`. Done 2026-12-15: PR #11
+      merged to `main`; the branch push deployed dev, the merge deployed live, both passed, and the
+      live protocol test passed 233 of 233. The `develop` branch is deleted.
+- [x] T2. `mndex-mcp-server`. Dev D1 `mndex-mcp-server-dev` (the deploy applies migrations) and dev
+      KV `mndex-mcp-server-dev-oauth`. Stripe stays empty on dev until Stripe is wired. The ingest
+      schedule is the `CRON_SCHEDULE` setting: hourly on live, daily on dev, so dev does not double
+      the load on the public sources (owner decision). Done 2026-12-15: PR #23 merged to `main`;
+      dev and live deploys passed; the Cloudflare API shows live `0 * * * *` and dev `0 9 * * *`.
+      The `develop` branch is deleted.
+- Both repos leave `dependabot/**` out of the push trigger (Sleeper #12, MNdex #24): Dependabot runs
+  get no 1Password secret, so their deploy would fail.
+- [x] T3. `medicarepro-crm-mcp-server`, Marc's deployment. `.env.marc-dev` beside `.env.marc`, item
+      `MedicarePRO CRM MCP Server Marc Dev`, its own KV, and its own Access for SaaS app whose
+      redirect is the dev `/callback`. `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` use the dev address.
+      `PRODUCTION_WRITES_ENABLED=false` by default, because dev talks to the real CRM; the owner
+      flips it for a write test. Done 2026-12-15 by session `medicarepro-dev-worker-setup`: PR #2
+      merged to `main` with the any-branch rule; the branch push deployed dev and the merge
+      deployed live, both green; dev `/mcp` answers 401 without sign-in; only `main` remains.
+- [ ] T4. `ourfamilywizard-mcp-server`. Item `OurFamilyWizard MCP Server Dev`, its own KV; the
+      Durable Object is per Worker. The repo's rule forbids agents running its code, so the
+      assistant writes the files and the owner runs `worker:deploy:dev`. CI there does not deploy,
+      so dev deploys by command.
+  - [x] ST1. KV `ourfamilywizard-mcp-server-dev-oauth` (`1a8a2e119c3a423f8f8a7365c942dcae`) and
+        item "OurFamilyWizard MCP Server Dev": prod fields copied without printing; own
+        `MCP_CONFIRM_SECRET` and `MCP_BLOB_SIGNING_KEY`; `MCP_HOST_CONFIRM_SECRET` and the OFW
+        login are the live values, since both copies use the same account.
+  - [x] ST2. Commit `60023b8` on the open branch `feat/tracker-colors`: `app.dev.env`,
+        `worker:deploy:dev`, README, CLAUDE.md, and a test that `app.dev.env` matches `app.env`
+        (`tests/settings-consistency.test.ts`, 25 of 25 passed). Not pushed; that branch's own work
+        decides when.
+  - [ ] ST3. Owner: `pnpm --dir ~/repos/ourfamilywizard-mcp-server worker:deploy:dev`, then add
+        the dev connector and sign in.
+- [x] T5. `glowsota` (Lit & Found): already deploys dev on every branch except `main`
+      (`.github/workflows/ci.yml:99-109`), so nothing changes.
+
 ## Phase 1: build the Cloudflare zone beside Route 53
 
 Nothing public changes in this phase.
 
-### 1.1 Token (owner)
+### 1.1 Zone and token
 
-Create a Cloudflare API token "McCor Labs Terraform" with Zone Edit, DNS Edit and Zone Settings
-Edit. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the 1Password item
-`McCor Labs/McCor Labs`.
-
-NOT PROVEN: that this token can create the zone. If it cannot, create the zone in the dashboard
-and import it.
+- [x] Zone created through the API on 2026-12-15: `mccorlabs.com`, ID
+      `46b9d42ea52e0d0bdb9c5c0091eda9e3`, Free plan, status `pending`, no DNS records (no scan
+      ran). Cloudflare name servers: `armando.ns.cloudflare.com`, `bethany.ns.cloudflare.com`.
+      Public DNS still answers from the four `awsdns` servers, and the site returned 200.
+- [ ] Owner: create the Cloudflare Terraform Token (custom token) with two permissions, Zone >
+      Zone > Edit and Zone > DNS > Edit, and Zone Resources set to Include > Specific zone >
+      `mccorlabs.com`. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+      (`de3da62d65def679decb17e893927a08`) to `McCor Labs/McCor Labs` and
+      `McCor Labs/McCor Labs Dev`. The token never creates a zone, so it starts zone-limited. Zone
+      Settings is left out because Terraform manages no zone setting; add it only if a
+      `cloudflare_zone_setting` resource is added.
 
 ### 1.2 Terraform (assistant)
 
+Two pull requests to `main`, in order. Pushing each branch deploys the dev stack; merging deploys
+prod.
+
+- **PR A, prod zone.** The Cloudflare zone and every prod record copy, gated on
+  `local.manage_zone`. The dev stack gets the provider and token but creates no Cloudflare
+  resources, because the zone does not exist until prod applies PR A.
+- **PR B, dev records.** After PR A is applied on `main`: the dev stack looks the zone up and
+  writes its own `dev` site record and ACM validation records into it.
+
 Files:
 
-- `app.env`: `TF_VAR_CLOUDFLARE_ACCOUNT_ID` and `TF_VAR_CLOUDFLARE_API_TOKEN`. They must be
-  `TF_VAR_` lines, because CI passes only those to the plan (`.github/workflows/deploy.yml:133`).
-- `package.json:16-17`: add `-u TF_VAR_CLOUDFLARE_API_TOKEN` so the token never reaches the
-  Next.js build.
+- `app.env` and `app.dev.env`: `TF_VAR_CLOUDFLARE_ACCOUNT_ID` and `TF_VAR_CLOUDFLARE_API_TOKEN`,
+  pointing at each file's own 1Password item ("McCor Labs" and "McCor Labs Dev"). They must be
+  `TF_VAR_` lines, because CI passes only those to the plan.
+- The script that strips secrets before the Next.js build (`scripts/with-env.sh` after
+  dev-environment T5): also strip `TF_VAR_CLOUDFLARE_API_TOKEN`.
 - `infra/main.tf`, `infra/variables.tf`: the provider, pinned to `~> 5.30.0`, and two variables
   with the token marked `sensitive`. Version 5.26 had a bug in `cloudflare_dns_record` that 5.30.0
-  fixed.
-- `infra/dns.tf`: the zone, the site records and CAA.
-- `infra/modules/certificate/main.tf`, `infra/modules/mailserver/main.tf`: Cloudflare copies of
-  their records.
+  fixed. A local `cloudflare_zone_id` that both stacks use.
+- `infra/dns.tf`: the zone, the parent-zone lookup, the site records and CAA.
+- `infra/modules/certificate/main.tf`, `infra/modules/mail/main.tf`: Cloudflare copies of their
+  records, with a new `cloudflare_zone_id` input.
 - `infra/outputs.tf`: `cloudflare_name_servers`.
-- `infra/tests/*.tftest.hcl` and `infra/modules/mailserver/tests/mailserver.tftest.hcl`: add
+- `infra/tests/*.tftest.hcl` and `infra/modules/mail/tests/mail.tftest.hcl`: add
   `mock_provider "cloudflare" {}` and the new variables. Assert that the site, validation and
-  signing records have `proxied == false`, and that CAA includes `amazon.com`.
+  signing records have `proxied == false`, and that CAA includes `amazon.com`. In dev mode, assert
+  no zone, no CAA and exactly one site record.
 - `infra/.terraform.lock.hcl`: refresh for macOS and Linux.
+
+The root code as of PR A. The `parent` lookup is the part PR B adds.
 
 ```hcl
 provider "cloudflare" { api_token = var.CLOUDFLARE_API_TOKEN }
 
+locals {
+  cloudflare_zone_id = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
+}
+
 resource "cloudflare_zone" "this" {
-  count   = local.has_domain ? 1 : 0
+  count   = local.manage_zone ? 1 : 0
   account = { id = var.CLOUDFLARE_ACCOUNT_ID }
-  name    = var.DOMAIN_NAME
+  name    = local.zone_name
   type    = "full"
 
   lifecycle { prevent_destroy = true }
 }
 
+import {
+  for_each = local.manage_zone ? { zone = 0 } : {}
+  to       = cloudflare_zone.this[each.value]
+  id       = "46b9d42ea52e0d0bdb9c5c0091eda9e3"
+}
+
+data "cloudflare_zone" "parent" {
+  count  = local.has_domain && !local.manage_zone ? 1 : 0
+  filter = { name = local.zone_name }
+}
+
 resource "cloudflare_dns_record" "site" {
-  for_each = local.has_domain ? toset(local.hostnames) : toset([])
-  zone_id  = cloudflare_zone.this[0].id
+  for_each = local.manage_zone ? toset(local.hostnames) : toset([])
+  zone_id  = local.cloudflare_zone_id
   name     = each.value
   type     = "CNAME"
   content  = module.site.distribution_domain_name
@@ -102,26 +209,28 @@ resource "cloudflare_dns_record" "site" {
 }
 
 resource "cloudflare_dns_record" "caa" {
-  for_each = local.has_domain ? {
+  for_each = local.manage_zone ? {
     amazon      = ["issue", "amazon.com"]
     letsencrypt = ["issue", "letsencrypt.org"]
     google      = ["issue", "pki.goog; cansignhttpexchanges=yes"]
     sslcom      = ["issue", "ssl.com"]
     nowildcard  = ["issuewild", ";"]
   } : {}
-  zone_id = cloudflare_zone.this[0].id
-  name    = var.DOMAIN_NAME
+  zone_id = local.cloudflare_zone_id
+  name    = local.zone_name
   type    = "CAA"
   ttl     = 3600
   data    = { flags = 0, tag = each.value[0], value = each.value[1] }
 }
 ```
 
-In the certificate module:
+In the certificate module, with a bool input `cloudflare_records` (root passes
+`local.manage_zone`). It is a bool, not a null check on the zone ID, because the zone ID is unknown
+until the first apply and `for_each` must be known at plan time.
 
 ```hcl
 resource "cloudflare_dns_record" "validation" {
-  for_each = { for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => o }
+  for_each = var.cloudflare_records ? { for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => o } : {}
   zone_id  = var.cloudflare_zone_id
   name     = trimsuffix(each.value.resource_record_name, ".")
   type     = "CNAME"
@@ -154,7 +263,7 @@ resource "cloudflare_dns_record" "apex_txt" {
 }
 
 resource "cloudflare_dns_record" "mail_cname" {
-  for_each = var.cnames
+  for_each = { for label, target in var.cnames : label => target if label != "_dmarc" }
   zone_id  = var.cloudflare_zone_id
   name     = "${each.key}.${var.domain_name}"
   type     = "CNAME"
@@ -162,9 +271,33 @@ resource "cloudflare_dns_record" "mail_cname" {
   ttl      = 600
   proxied  = false
 }
+
+resource "cloudflare_dns_record" "dmarc" {
+  zone_id = var.cloudflare_zone_id
+  name    = "_dmarc.${var.domain_name}"
+  type    = local.dmarc_cname == "" ? "TXT" : "CNAME"
+  content = local.dmarc_cname == "" ? "\"v=DMARC1; p=quarantine; rua=mailto:${var.admin_mailbox}@${var.domain_name}\"" : local.dmarc_cname
+  ttl     = 600
+  proxied = local.dmarc_cname == "" ? null : false
+}
 ```
 
-Also copy the three SES signing CNAMEs, DMARC and BIMI the same way, all DNS-only.
+These mirror the Route 53 records in `infra/modules/mail/main.tf`: `_dmarc` is left out of
+`mail_cname` and gets its own record, a CNAME when `MAIL_CNAMES` has a `_dmarc` entry, otherwise
+the default TXT policy. Copy the three SES signing CNAMEs and BIMI the same way, all DNS-only. The
+mail module runs only on the prod stack (`count = local.manage_zone ? 1 : 0`), so it needs no gate
+of its own.
+
+PR B changes three things: the site records' gate and the certificate module's
+`cloudflare_records` input go from `local.manage_zone` to `local.has_domain`, and the
+`data.cloudflare_zone.parent` lookup is added. The dev stack then owns `dev.mccorlabs.com` and its
+validation record in the Cloudflare zone. PR B must be applied before Phase 2.
+
+The zone already exists (1.1), so PR A imports it instead of creating it. The import changes
+Terraform state, so the prod apply of PR A runs only on the owner's OK. PR B deletes the `import`
+block, because it has done its job. NOT PROVEN: that an `import` block with `for_each` can target
+a `count` resource as `this[each.value]`. PR A's laptop plans for both stacks settle it; if not,
+import once from the laptop with `terraform import` on the owner's OK.
 
 Why CAA gains two entries: Worker custom domains use Advanced Certificates, and Cloudflare adds its
 own CAA records only for Universal SSL. `pki.goog` and `ssl.com` are added so those certificates
@@ -172,9 +305,12 @@ can be issued. Side effect: once the zone has any CAA record, Cloudflare adds hi
 allow wildcard certificates, so `issuewild ";"` no longer blocks them. Update the wording in
 `docs/plans/open-work.md` and the test message to match.
 
-Before merging, run `./infra/deploy.sh plan` from the laptop to prove the token and the provider
-work. Merge this phase on its own, with no site change in the same push, because website deploys
-depend on Cloudflare from here on.
+Before merging each PR, run `./infra/deploy.sh plan` from the laptop for both stacks
+(`APP_ENV=dev` and prod) to prove the token and the provider work. Merge each PR on its own, with
+no site change in the same push, because website deploys depend on Cloudflare from here on.
+
+NOT PROVEN: that `data.cloudflare_zone` with `filter = { name = ... }` finds a zone that is still
+pending. PR B's dev plan settles it.
 
 The plan guard blocks only deletes (`scripts/plan-guard.sh:4`), so this phase passes CI with no
 allowlist change.
@@ -184,10 +320,11 @@ allowlist change.
 - A second `terraform plan` shows no changes. If the TXT records show drift, adjust the quoting.
 - For every record name, `dig +short @<cloudflare name server> <name> <type>` equals
   `dig +short @ns-232.awsdns-29.com <name> <type>`. The names: MX, apex TXT, `_dmarc`,
-  `default._bimi`, the three SES signing names, the three mail provider signing names and the two
-  ACM validation names.
+  `default._bimi`, the three SES signing names, the three mail provider signing names, the two
+  prod ACM validation names, `dev` and dev's ACM validation name.
 - `curl -sI --resolve mccorlabs.com:443:$(dig +short @<cloudflare name server> mccorlabs.com A | head -1) https://mccorlabs.com/`
-  returns 200. Repeat for `www`.
+  returns 200. Repeat for `www`. For `dev.mccorlabs.com`, expect 401 without the password and 200
+  with it.
 
 NOT PROVEN: that a pending zone answers the apex with flattened addresses. The `curl` check above
 settles it. **Stop rule: if it fails, do not switch name servers.**
@@ -240,9 +377,9 @@ new hostnames, going back to Route 53 breaks them.
 ### 3.1 The rule
 
 ```js
-const host =
-  env.CUSTOM_DOMAIN?.trim() ||
-  (env.ROOT_DOMAIN?.trim() ? `${workerName}.${env.ROOT_DOMAIN.trim()}` : '')
+const root = env.ROOT_DOMAIN?.trim()
+const label = workerName.endsWith('-dev') ? `dev.${workerName.slice(0, -4)}` : workerName
+const host = env.CUSTOM_DOMAIN?.trim() || (root ? `${label}.${root}` : '')
 if (host) config.routes = [{ pattern: host, custom_domain: true }]
 ```
 
@@ -255,9 +392,22 @@ Scripts that call `wrangler deploy` directly pass `--domain <host>` in place of 
   Source: https://developers.cloudflare.com/workers/authorization/workers/
 - Lit & Found and Sleeper share one token today. Give Lit & Found its own, so rotating one cannot
   break the other.
-- Add a `ROOT_DOMAIN` field, value `mccorlabs.com`, to each app's 1Password item.
+- Add a `ROOT_DOMAIN` field, value `mccorlabs.com`, to each app's 1Password item. Nothing reads it
+  until the app's env file and deploy script change, so it is safe to add early.
+  - [x] Sleeper MCP Server, MNdex MCP Server (2026-12-15).
+  - [ ] Lit and Found Dev and Lit and Found Prod: `EXPO_PUBLIC_ROOT_DOMAIN`. Owner adds it in the
+        1Password app: `op item edit` refuses these two items because they are Password items with
+        an empty password ("Password item requires ps value").
+  - [ ] MedicarePRO: there are two items, "MedicarePRO CRM MCP Server Marc" and "... Nate". Which
+        one deploys the `medicarepro-crm-mcp-server` Worker is settled at its step.
+  - OurFamilyWizard gets no field early: its script already reads `CUSTOM_DOMAIN`, so filling it
+    now would break the next deploy before the zone exists.
 
 ### 3.3 Per app, in this order
+
+Each app's deploy script gets the full rule from 3.1, including the `dev.` branch, even when the
+app has no dev Worker yet. Its first dev deploy then lands on `dev.<app>.mccorlabs.com` with no
+further change. Each script's tests cover both names.
 
 **1. `sleeper-mcp-server`** (no sign-in and no stored data, so nothing can break)
 
@@ -284,8 +434,9 @@ Scripts that call `wrangler deploy` directly pass `--domain <host>` in place of 
 
 Sign-in breaks on a new hostname unless these are done first, in this order:
 
-1. Add the new hostname to its Turnstile widget. The widgets allow only the two `workers.dev` names
-   today, and every sign-in needs a Turnstile token (`src/lib/signin.ts:27`).
+1. [x] Add the new hostname to its Turnstile widget, because every sign-in needs a Turnstile token
+       (`src/lib/signin.ts:27`). Done 2026-12-15: `lit-and-found.mccorlabs.com` on "Lit & Found" and
+       `dev.lit-and-found.mccorlabs.com` on "Lit & Found Dev"; the `workers.dev` names stay.
 2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. Keep the
    `workers.dev` entries.
 3. Deploy with the domain.
@@ -296,8 +447,9 @@ Files:
 - `app.dev.env` and `app.prod.env`: `EXPO_PUBLIC_ROOT_DOMAIN`, each pointing at its own item. The
   native apps read only `EXPO_PUBLIC_*` values (`scripts/eas-env.mjs:6-17`), and
   `src/lib/outside.ts:4` builds the share link from it.
-- `scripts/deploy.mjs:23`: `--domain <host>` and `--var SITE_ORIGIN:https://<host>`, where the name
-  is `lit-and-found` or `lit-and-found-dev` by target. Read `env.EXPO_PUBLIC_ROOT_DOMAIN`.
+- `scripts/deploy.mjs:23`: `--domain <host>` and `--var SITE_ORIGIN:https://<host>`, where the host
+  is `lit-and-found.<root>` or `dev.lit-and-found.<root>` by target. Read
+  `env.EXPO_PUBLIC_ROOT_DOMAIN`.
 - `src/lib/outside.ts:4`: build `SITE` from `EXPO_PUBLIC_ROOT_DOMAIN`. Fail the build when it is
   empty. Add a unit test.
 - `.github/workflows/ci.yml:141`, `scripts/deploy.test.mjs`, `README.md:67`, `CLAUDE.md:34`,
@@ -306,7 +458,7 @@ Files:
 
 Checks:
 
-- `https://lit-and-found-dev.mccorlabs.com/` returns 302 to `*.cloudflareaccess.com`.
+- `https://dev.lit-and-found.mccorlabs.com/` returns 302 to `*.cloudflareaccess.com`.
 - `https://lit-and-found.mccorlabs.com/` returns 200.
 - On each hostname, a star (anonymous sign-in) and an email sign-in both work. A plain 200 does not
   prove sign-in.
@@ -344,17 +496,35 @@ Empty `ROOT_DOMAIN` and redeploy. The `workers.dev` address never stopped workin
 
 ## Phase 4: remove Route 53
 
-About a week after the name server switch.
+About a week after the name server switch. One code change removes every Route 53 resource and
+lookup from the code. It is not enough to delete the records: the dev stack's
+`data.aws_route53_zone.parent` (`infra/dns.tf:9`) would fail on the next dev plan once the zone is
+gone, and `aws_route53_record.site` and the certificate module's validation records read
+`local.zone_id`.
 
-- Delete `aws_route53_record.site`, `aws_route53_record.caa`, the certificate module's Route 53
-  `validation` records, the mail module's Route 53 records and `aws_route53_zone.this[0]`. List
-  each exact address in `infra/destroy-allowlist.txt` for this one apply.
-- Point `validation_record_fqdns` at the Cloudflare records.
-- Remove the two `zone_id` module inputs, the `name_servers` output and the root
-  `DELEGATION_SET_ID` variable (`infra/variables.tf:33-42`).
+The branch push applies the dev stack first, then the merge to `main` applies prod. That order is
+required: dev's apply removes dev's records from the Route 53 zone, and Route 53 refuses to delete
+a zone that still holds them. Merge only after the branch's dev deploy has passed.
+
+Remove from the code:
+
+- `infra/dns.tf`: `aws_route53_zone.this`, `data.aws_route53_zone.parent`,
+  `aws_route53_record.site` and `aws_route53_record.caa`.
+- `infra/main.tf`: the `zone_id` local. `ROUTE53_ZONE_NAME` stays as the parent zone's name,
+  because `local.zone_name` and the Cloudflare lookup still use it.
+- `infra/modules/certificate/main.tf`: `aws_route53_record.validation`, and point
+  `validation_record_fqdns` at the Cloudflare records.
+- `infra/modules/mail/main.tf`: every `aws_route53_record`.
+- The `zone_id` inputs of the certificate and mail modules, the `name_servers` output
+  (`infra/outputs.tf:23`) and the root `DELEGATION_SET_ID` variable.
+
+List each destroyed address in `infra/destroy-allowlist.txt`: dev's for the branch apply, prod's
+(including `aws_route53_zone.this[0]`) for the `main` apply.
+
+Also in this phase:
+
 - Leave the bootstrap delegation set; it has `prevent_destroy`.
 - Update `infra/tests/*.tftest.hcl` and `README.md:79-98`.
-- After the zone exists, replace the Terraform token with one limited to the `mccorlabs.com` zone.
 - Add a CloudWatch alarm on the ACM `DaysToExpiry` metric to the existing alerts topic. Nothing
   warns on a failed renewal today.
 
@@ -369,9 +539,11 @@ NOT PROVEN: that changing `validation_record_fqdns` plans no replace. If it does
 ## Adding a future app
 
 1. A deploy token with Workers Scripts Edit, plus Zone > Workers Routes > Edit on `mccorlabs.com`.
-2. A `ROOT_DOMAIN` field in the app's 1Password item, and its line in the app's env file.
-3. The two-line rule in the deploy script.
-4. Deploy. The app answers at `<worker-name>.mccorlabs.com`.
+   One token covers both the prod and the dev Worker.
+2. A `ROOT_DOMAIN` field in the app's prod and dev 1Password items, and its line in each env file.
+3. The rule from 3.1 in the deploy script.
+4. Deploy. The prod Worker answers at `<app>.mccorlabs.com`, and the `<app>-dev` Worker at
+   `dev.<app>.mccorlabs.com`.
 
 Nothing changes in this repo.
 
@@ -396,8 +568,9 @@ Nothing changes in this repo.
 | Supabase address settings                                                              | Owner, unless a tool can set them (NOT PROVEN) |
 | 1Password fields, Terraform, deploy scripts, Turnstile hostnames, deploys, every check | Assistant                                      |
 
-NOT PROVEN: that the assistant's Cloudflare connection can write. It shows full admin rights on the
-account, but no write has been tried. The first write is Turnstile hostnames on the dev widget.
+The assistant's Cloudflare connection can write: it updated both Turnstile widgets on 2026-12-15.
+It cannot read or create API tokens (`GET /user/tokens` returns 403, "No OAuth scope covers this
+endpoint"), so every token step stays with the owner.
 
 ## Cost per month
 

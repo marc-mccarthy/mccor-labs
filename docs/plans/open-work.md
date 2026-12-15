@@ -240,7 +240,7 @@ Pause each finished clip on its last frame and screenshot it. Use that screensho
 ## Accepted risks
 
 - No WAF or per-visitor rate limit (no `wafv2` in `infra/`).
-- `github-terraform` has AdministratorAccess (`infra/bootstrap/iam.tf:30`).
+- `github-terraform` and `dev-github-terraform` have AdministratorAccess (`infra/bootstrap/iam.tf:31,40`).
 - No SES configuration set.
 - The brake does not deny `dynamodb:UpdateItem` (`infra/modules/lab_api/brake.tf`).
 

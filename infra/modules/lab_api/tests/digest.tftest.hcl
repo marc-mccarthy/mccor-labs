@@ -44,7 +44,7 @@ override_resource {
 override_resource {
   target          = aws_ssm_parameter.lab_enabled
   override_during = plan
-  values          = { arn = "arn:aws:ssm:us-east-1:111111111111:parameter/mccorlabs/labs/should-this-be-ai/enabled" }
+  values          = { arn = "arn:aws:ssm:us-east-1:111111111111:parameter/t/labs/should-this-be-ai/enabled" }
 }
 
 override_resource {
@@ -275,5 +275,27 @@ run "digest_scheduler_trust" {
   assert {
     condition     = length(local.digest_scheduler_policy.Statement) == 1 && local.digest_scheduler_policy.Statement[0].Action == ["lambda:InvokeFunction"] && local.digest_scheduler_policy.Statement[0].Resource == ["arn:aws:lambda:us-east-1:111111111111:function:t-lab-digest"]
     error_message = "The scheduler role may invoke only the digest function."
+  }
+}
+
+run "digest_on_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_scheduler_schedule.digest.state == "ENABLED"
+    error_message = "The weekly digest must be on unless switched off."
+  }
+}
+
+run "digest_off_when_disabled" {
+  command = plan
+
+  variables {
+    digest_enabled = false
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.digest.state == "DISABLED"
+    error_message = "With digest_enabled false the weekly schedule must be disabled."
   }
 }

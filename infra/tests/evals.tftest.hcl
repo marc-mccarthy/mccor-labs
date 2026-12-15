@@ -5,7 +5,7 @@ mock_provider "aws" {
 }
 
 override_module {
-  target = module.mailserver
+  target = module.mail
   outputs = {
     ses_identity_arn = "arn:aws:ses:us-east-1:111111111111:identity/example.com"
   }
@@ -147,18 +147,18 @@ run "eval_trust" {
   command = plan
 
   assert {
-    condition     = length(data.aws_iam_policy_document.github_main_assume.statement) == 1 && toset(data.aws_iam_policy_document.github_main_assume.statement[0].actions) == toset(["sts:AssumeRoleWithWebIdentity"])
+    condition     = length(data.aws_iam_policy_document.github_assume.statement) == 1 && toset(data.aws_iam_policy_document.github_assume.statement[0].actions) == toset(["sts:AssumeRoleWithWebIdentity"])
     error_message = "The trust document must be one sts:AssumeRoleWithWebIdentity statement."
   }
 
   assert {
-    condition     = length(data.aws_iam_policy_document.github_main_assume.statement[0].principals) == 1 && one(data.aws_iam_policy_document.github_main_assume.statement[0].principals).type == "Federated" && toset(one(data.aws_iam_policy_document.github_main_assume.statement[0].principals).identifiers) == toset(["arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"])
+    condition     = length(data.aws_iam_policy_document.github_assume.statement[0].principals) == 1 && one(data.aws_iam_policy_document.github_assume.statement[0].principals).type == "Federated" && toset(one(data.aws_iam_policy_document.github_assume.statement[0].principals).identifiers) == toset(["arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"])
     error_message = "Only the GitHub OIDC provider may assume the eval role."
   }
 
   assert {
-    condition = length(data.aws_iam_policy_document.github_main_assume.statement[0].condition) == 2 && anytrue([
-      for c in data.aws_iam_policy_document.github_main_assume.statement[0].condition :
+    condition = length(data.aws_iam_policy_document.github_assume.statement[0].condition) == 2 && anytrue([
+      for c in data.aws_iam_policy_document.github_assume.statement[0].condition :
       c.test == "StringEquals" && c.variable == "token.actions.githubusercontent.com:aud" && toset(c.values) == toset(["sts.amazonaws.com"])
     ])
     error_message = "The trust audience must be exactly sts.amazonaws.com."
@@ -166,7 +166,7 @@ run "eval_trust" {
 
   assert {
     condition = anytrue([
-      for c in data.aws_iam_policy_document.github_main_assume.statement[0].condition :
+      for c in data.aws_iam_policy_document.github_assume.statement[0].condition :
       c.test == "StringEquals" && c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && endswith(one(c.values), ":ref:refs/heads/main")
     ])
     error_message = "The trust subject must be pinned to refs/heads/main."
@@ -184,5 +184,41 @@ run "brake_role_set" {
   assert {
     condition     = module.lab_api[0].brake_role_names == toset(["t-lab", "t-lab-feedback", "t-lab-digest", "t-github-evals"])
     error_message = "The spend brake must deny exactly the lab, feedback, digest and eval roles."
+  }
+}
+
+run "dev_stack_has_no_evals" {
+  command = plan
+
+  variables {
+    ENV                 = "dev"
+    DOMAIN_NAME         = "dev.example.com"
+    ROUTE53_ZONE_NAME   = "example.com"
+    DELEGATION_SET_ID   = ""
+    BASIC_AUTH_USER     = "dev"
+    BASIC_AUTH_PASSWORD = "0123456789abcdef"
+  }
+
+  override_data {
+    target = data.aws_route53_zone.parent
+    values = { zone_id = "ZPARENT" }
+  }
+
+  assert {
+    condition     = length(aws_iam_role.evals) == 0 && length(aws_ssm_parameter.eval_guardrail) == 0
+    error_message = "The dev stack must not create the eval role or its guardrail pointer."
+  }
+
+  assert {
+    condition     = module.lab_api[0].brake_role_names == toset(["t-lab", "t-lab-feedback", "t-lab-digest"])
+    error_message = "Without evals, the dev spend brake must deny exactly the lab, feedback and digest roles."
+  }
+
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_assume.statement[0].condition :
+      c.test == "StringLike" && c.variable == "token.actions.githubusercontent.com:sub" && length(c.values) == 1 && endswith(one(c.values), ":ref:refs/heads/*")
+    ])
+    error_message = "The dev stack's CI roles must trust pushes to any branch, as a StringLike on refs/heads/*."
   }
 }

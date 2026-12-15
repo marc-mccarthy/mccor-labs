@@ -6,19 +6,15 @@ Created: 2026-10-28 · Updated: 2026-12-15
 
 Keep the current shape (static export on S3 + CloudFront, Lambda Function URLs behind CloudFront
 OAC, one Terraform root plus bootstrap, pnpm workspace). Remove duplication and drift found in the
-2026-10-27 architecture review, and take mail off EC2. No framework or tooling swaps.
+2026-10-27 architecture review. No framework or tooling swaps.
 
 Rulings carried over from the review:
 
 - Ruling: keep Next.js static export, Function URLs, single Terraform root; no Turborepo, API
-  Gateway, environments or CDK (cost if wrong: a later migration, none of these block scaling at
-  two packages).
-- Ruling (2026-12-14, replaces SES receive-and-forward): a hosted mailbox provider replaces
-  docker-mailserver on EC2, because the owner wants real team mailboxes. Amazon WorkMail ends
-  2027-03-31, so AWS has no mailbox product. Terraform owns only the mail DNS records; the site
-  still sends through SES (cost if wrong: re-pointing MX at another provider, a settings change).
-- Ruling: no stored mail is migrated; the owner keeps none (cost if wrong: mail on the EBS volume
-  is gone after the destroy).
+  Gateway or CDK (cost if wrong: a later migration, none of these block scaling at two packages).
+- Ruling: the one root runs as prod and dev, with separate state keys and 1Password items
+  ([README](../../README.md#environments)); this replaced "no environments" on 2026-12-15 (cost if
+  wrong: dev drifts from prod; the shared code keeps them aligned).
 
 ## T1 Shared validation package
 
@@ -95,11 +91,6 @@ Role, policy, log group and function are repeated in `lab_api/main.tf`, `feedbac
 - Ruling: `for_each` over a local map, not a submodule (cost if wrong: a submodule later is a
   mechanical extraction).
 
-## T6 Mail off EC2 (hosted mailboxes)
-
-Done on 2026-12-15: mailboxes moved to a hosted provider and the EC2 server was removed. The
-lasting design is in [README](../../README.md#mail).
-
 ## Order
 
-T1 and T2 independent. T3, T4, T5 after T2 so the new checks cover them. T6 last, on its own PR.
+T1 and T2 independent. T3, T4, T5 after T2 so the new checks cover them.

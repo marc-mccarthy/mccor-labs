@@ -66,17 +66,17 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 ### T2. `static_site` module: password on pages and API
 
-- [ ] ST1. Variables `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` in `infra/variables.tf`: both set
+- [x] ST1. Variables `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` in `infra/variables.tf`: both set
       or both empty; required when ENV is dev; password at least 16 characters.
-- [ ] ST1a. Input `basic_auth` (base64 of `user:pass`, or `""`). When set, `viewer_request.js.tftpl`
+- [x] ST1a. Input `basic_auth` (base64 of `user:pass`, or `""`). When set, `viewer_request.js.tftpl`
       returns 401 with `WWW-Authenticate: Basic` unless the header matches, before any redirect.
       For `/api/` paths it deletes the `authorization` header after the check and returns the
       request.
-- [ ] ST2. When `basic_auth` is set, a `dynamic function_association` attaches the function to the
+- [x] ST2. When `basic_auth` is set, a `dynamic function_association` attaches the function to the
       API behaviors. Prod gets no new association.
-- [ ] ST3. When `basic_auth` is set, the response headers policy adds
+- [x] ST3. When `basic_auth` is set, the response headers policy adds
       `X-Robots-Tag: noindex, nofollow`.
-- [ ] ST4. Tests: `viewer_request.test.mjs` (no header 401, wrong header 401, right header passes,
+- [x] ST4. Tests: `viewer_request.test.mjs` (no header 401, wrong header 401, right header passes,
       API header removed, auth off unchanged); `static_site.tftest.hcl` (association and header
       only when auth is set).
 
@@ -174,6 +174,9 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
   wrong: rotate the 1Password field and redeploy dev).
 - Ruling: prod's viewer function gains the inert password branch, an in-place code update with no
   behaviour change, so one template serves both stacks (cost if wrong: none).
+- Ruling: the module's `basic_auth` input is sensitive, so plan output hides the viewer function's
+  code on both stacks; read code diffs with `terraform show -json` (cost if wrong: a reviewer misses
+  a function change in CI logs).
 - Ruling: the `BASIC_AUTH_*` variables land in T2, where they are first used, not T1, because the
   lint hook rejects declared but unused variables (cost if wrong: none; one task later).
 - Ruling: promotion PRs use `gh pr create --base develop|main`; the global `/merge-to-main` skill

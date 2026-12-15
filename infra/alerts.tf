@@ -9,13 +9,3 @@ resource "aws_sns_topic_subscription" "alerts" {
   protocol  = "email"
   endpoint  = var.ALERT_EMAIL
 }
-
-moved {
-  from = module.mailserver[0].aws_sns_topic.alerts
-  to   = aws_sns_topic.alerts[0]
-}
-
-moved {
-  from = module.mailserver[0].aws_sns_topic_subscription.alerts
-  to   = aws_sns_topic_subscription.alerts[0]
-}

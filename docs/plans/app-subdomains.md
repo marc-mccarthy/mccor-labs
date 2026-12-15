@@ -14,7 +14,13 @@ The EC2 mail server is gone and mail runs on the hosted provider ([README](../..
 
 - The DNS move and the app steps were written on 2026-12-14 and checked by two independent
   reviewers against the live accounts. Their fixes are folded in.
-- The plan was then adjusted for hosted mailboxes; that adjustment is not reviewed.
+- The plan was then adjusted for hosted mailboxes. On 2026-12-15 the mail records were compared
+  with `infra/modules/mailserver/main.tf` at `cf188be` and a double `_dmarc` record was fixed. No
+  independent reviewer has checked the mail records yet.
+- Phase 1 starts only after [dev-environment.md](dev-environment.md) reaches `main`. That plan
+  changes the same Terraform files, gates the zone and mail records on `local.manage_zone`, and
+  adds a dev stack whose own records must also exist in the Cloudflare zone. Phase 1 is rewritten
+  against that code before work starts.
 - Items marked NOT PROVEN are settled by the step named next to them.
 
 ## Why DNS has to move
@@ -154,7 +160,7 @@ resource "cloudflare_dns_record" "apex_txt" {
 }
 
 resource "cloudflare_dns_record" "mail_cname" {
-  for_each = var.cnames
+  for_each = { for label, target in var.cnames : label => target if label != "_dmarc" }
   zone_id  = var.cloudflare_zone_id
   name     = "${each.key}.${var.domain_name}"
   type     = "CNAME"
@@ -162,9 +168,20 @@ resource "cloudflare_dns_record" "mail_cname" {
   ttl      = 600
   proxied  = false
 }
+
+resource "cloudflare_dns_record" "dmarc" {
+  zone_id = var.cloudflare_zone_id
+  name    = "_dmarc.${var.domain_name}"
+  type    = local.dmarc_cname == "" ? "TXT" : "CNAME"
+  content = local.dmarc_cname == "" ? "\"v=DMARC1; p=quarantine; rua=mailto:${var.admin_mailbox}@${var.domain_name}\"" : local.dmarc_cname
+  ttl     = 600
+  proxied = local.dmarc_cname == "" ? null : false
+}
 ```
 
-Also copy the three SES signing CNAMEs, DMARC and BIMI the same way, all DNS-only.
+These mirror the Route 53 records in `infra/modules/mailserver/main.tf`: `_dmarc` is left out of
+`mail_cname` and gets its own record, a CNAME when `MAIL_CNAMES` has a `_dmarc` entry, otherwise
+the default TXT policy. Copy the three SES signing CNAMEs and BIMI the same way, all DNS-only.
 
 Why CAA gains two entries: Worker custom domains use Advanced Certificates, and Cloudflare adds its
 own CAA records only for Universal SSL. `pki.goog` and `ssl.com` are added so those certificates

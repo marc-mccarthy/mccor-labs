@@ -66,14 +66,17 @@ Namecheap stays the registrar. Only the name servers change.
 
 Nothing public changes in this phase.
 
-### 1.1 Token (owner)
+### 1.1 Zone and token
 
-Create a Cloudflare API token "McCor Labs Terraform" with Zone Edit, DNS Edit and Zone Settings
-Edit. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the 1Password item
-`McCor Labs/McCor Labs`.
-
-NOT PROVEN: that this token can create the zone. If it cannot, create the zone in the dashboard
-and import it. On 2026-12-15 the account had no zones and no Worker custom domains.
+- [x] Zone created through the API on 2026-12-15: `mccorlabs.com`, ID
+      `46b9d42ea52e0d0bdb9c5c0091eda9e3`, Free plan, status `pending`, no DNS records (no scan
+      ran). Cloudflare name servers: `armando.ns.cloudflare.com`, `bethany.ns.cloudflare.com`.
+      Public DNS still answers from the four `awsdns` servers, and the site returned 200.
+- [ ] Owner: create a Cloudflare API token "McCor Labs Terraform" limited to the `mccorlabs.com`
+      zone, with Zone Edit, DNS Edit and Zone Settings Edit. Add `CLOUDFLARE_API_TOKEN` and
+      `CLOUDFLARE_ACCOUNT_ID` (`de3da62d65def679decb17e893927a08`) to `McCor Labs/McCor Labs` and
+      `McCor Labs/McCor Labs Dev`. The token never needs to create a zone, so it starts
+      zone-limited.
 
 ### 1.2 Terraform (assistant)
 
@@ -121,6 +124,12 @@ resource "cloudflare_zone" "this" {
   type    = "full"
 
   lifecycle { prevent_destroy = true }
+}
+
+import {
+  for_each = local.manage_zone ? { zone = 0 } : {}
+  to       = cloudflare_zone.this[each.value]
+  id       = "46b9d42ea52e0d0bdb9c5c0091eda9e3"
 }
 
 data "cloudflare_zone" "parent" {
@@ -222,6 +231,12 @@ PR B changes three things: the site records' gate and the certificate module's
 `cloudflare_records` input go from `local.manage_zone` to `local.has_domain`, and the
 `data.cloudflare_zone.parent` lookup is added. The dev stack then owns `dev.mccorlabs.com` and its
 validation record in the Cloudflare zone. PR B must be applied before Phase 2.
+
+The zone already exists (1.1), so PR A imports it instead of creating it. The import changes
+Terraform state, so the prod apply of PR A runs only on the owner's OK. PR B deletes the `import`
+block, because it has done its job. NOT PROVEN: that an `import` block with `for_each` can target
+a `count` resource as `this[each.value]`. PR A's laptop plans for both stacks settle it; if not,
+import once from the laptop with `terraform import` on the owner's OK.
 
 Why CAA gains two entries: Worker custom domains use Advanced Certificates, and Cloudflare adds its
 own CAA records only for Universal SSL. `pki.goog` and `ssl.com` are added so those certificates
@@ -448,7 +463,6 @@ Also in this phase:
 
 - Leave the bootstrap delegation set; it has `prevent_destroy`.
 - Update `infra/tests/*.tftest.hcl` and `README.md:79-98`.
-- After the zone exists, replace the Terraform token with one limited to the `mccorlabs.com` zone.
 - Add a CloudWatch alarm on the ACM `DaysToExpiry` metric to the existing alerts topic. Nothing
   warns on a failed renewal today.
 

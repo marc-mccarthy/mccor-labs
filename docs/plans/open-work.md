@@ -531,7 +531,7 @@ Worst case per month at the caps, from `config.ts` constants (computed in P2-T5,
 | Lab total                                                                             |               |                | 11.1857     |
 | Raw POSTs rejected before the counter (spec)                                          |               | per 10 million | 1.80        |
 
-DynamoDB writes (one per run, on-demand) and SSM standard `GetParameter` add well under 0.01 USD a month. The account budget is 25 USD and also covers the mail stack. P2-T34 checks mail actual plus 11.19 plus 1.80 is at most 25.
+DynamoDB writes (one per run, on-demand) and SSM standard `GetParameter` add well under 0.01 USD a month. The account budget is 25 USD; mail no longer draws on it. P2-T34 checks the rest of the account's actual spend plus 11.19 plus 1.80 is at most 25.
 
 ### File Structure
 
@@ -2432,7 +2432,7 @@ pnpm -F api exec esbuild scripts/worst-case.ts --bundle --platform=node --format
 
 Expected: `labMonthlyUsd` about 11.19.
 
-- [ ] **Step 2: mail stack and everything else, last full month**
+- [ ] **Step 2: everything else in the account, last full month**
 
 ```bash
 r() { op run --env-file=app.env -- env -u AWS_PROFILE "$@"; }

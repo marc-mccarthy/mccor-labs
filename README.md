@@ -26,8 +26,8 @@ infra/
   main.tf, dns.tf, iam.tf, variables.tf, outputs.tf
   bootstrap/                     <- applied by hand once: state bucket, delegation set, CI role, budget, registered domain
   modules/                       <- static_site, certificate, lab_api, mailserver (mail DNS, SES identity, alerts topic)
-                                    (static_site carries its own tests/)
-  tests/                         <- publish-guard.sh tests
+                                    (static_site, lab_api and mailserver carry their own tests/)
+  tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
 app/
   web/                   <- the real site (Next.js static export)
 scripts/                 <- reference-capture and media-render helpers, and plan-guard.sh (CI's plan guard)

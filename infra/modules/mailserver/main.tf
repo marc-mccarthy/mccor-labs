@@ -42,7 +42,6 @@ resource "aws_route53_record" "mx" {
   records = [for host, priority in var.mx : "${priority} ${host}"]
 }
 
-# Route 53 keeps every TXT value at one name in a single record set, so SPF and the ownership value share it.
 resource "aws_route53_record" "spf" {
   zone_id = var.zone_id
   name    = var.domain_name
@@ -61,7 +60,6 @@ resource "aws_route53_record" "mail_cname" {
   records = [each.value]
 }
 
-# One resource for both forms: a CNAME cannot share a name with a TXT, so switching replaces the record in order.
 resource "aws_route53_record" "dmarc" {
   zone_id = var.zone_id
   name    = "_dmarc.${var.domain_name}"

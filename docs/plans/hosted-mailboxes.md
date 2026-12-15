@@ -1,6 +1,6 @@
 # Hosted mailboxes
 
-Created: 2026-12-14 · Updated: 2026-12-14
+Created: 2026-12-14 · Updated: 2026-12-15
 
 ## Goal
 
@@ -17,7 +17,10 @@ the existing pipeline, and the server is gone before the zone is copied to Cloud
 ## How well this is checked
 
 - Researched on 2026-12-14 against the live AWS account, this repo and the providers' own pages.
-- Not yet checked by an independent reviewer.
+- Merge B was checked by an independent code review on 2026-12-15: no correctness findings. Its
+  local plan showed exactly the 46 allowlisted destroys, and the guard passed.
+- The owner chose to merge B on 2026-12-15, the day of the MX switch, instead of waiting step 6's
+  2 to 3 days.
 - Items marked NOT PROVEN are settled by the step named next to them.
 
 ## Decisions
@@ -206,8 +209,7 @@ shows no change. `aws_instance.mail` shows no change.
 - NOT PROVEN: that the domain saves while MX still points at the old server. **Stop rule: if it
   refuses, stop here.** Mail still works on the old server. Do not switch MX before the domain and
   the four users exist, or mail bounces.
-- NOT PROVEN: that the checker accepts `-all`. If it insists on `~all`, change the one line in
-  `local.apex_txt` and repeat merge A1.
+- The checker accepts `-all` (confirmed 2026-12-15).
 
 ### 5. Merge A2: switch MX (assistant, after the owner confirms step 4)
 

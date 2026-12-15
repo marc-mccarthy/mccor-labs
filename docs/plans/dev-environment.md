@@ -49,7 +49,7 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
       gets `www.` only when `manage_zone`; `branch = ENV == "dev" ? "develop" : "main"`.
 - [ ] ST3. Every `aws_route53_zone.this[0].zone_id` use (`main.tf`, `dns.tf`) becomes
       `local.zone_id`. The zone resource and CAA record are gated on `manage_zone`.
-- [ ] ST4. `module.mailserver` is gated on `manage_zone`. Dev's contact Lambda sends through
+- [ ] ST4. `module.mail` (renamed from `mailserver`) is gated on `manage_zone`. Dev's contact Lambda sends through
       prod's SES identity: ARN `arn:aws:ses:us-east-1:<account>:identity/<zone>`, from
       `website@<zone>`, to `<ADMIN_MAILBOX>@<zone>`. Prod values do not change.
 - [ ] ST5. The SNS alerts topic and its email subscription move from the mail module to
@@ -62,7 +62,7 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
       `mccorlabs`, so prod's path does not change.
 - [ ] ST9. Tests: dev-mode `run` blocks in `infra/tests/dns.tftest.hcl` and `evals.tftest.hcl` (no
       zone resource, parent zone looked up, no `www`, no mail module, no evals role, trust on
-      `develop`); `lab.tftest.hcl` asserts on the name-derived path; `mailserver.tftest.hcl` for
+      `develop`); `lab.tftest.hcl` asserts on the name-derived path; `mail.tftest.hcl` for
       the topic move.
 
 ### T2. `static_site` module: password on pages and API

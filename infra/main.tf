@@ -28,7 +28,7 @@ locals {
   branch      = var.ENV == "dev" ? "develop" : "main"
   with_evals  = local.has_domain && var.ENV == "prod"
   ses_identity_arn = (local.manage_zone
-    ? one(module.mailserver[*].ses_identity_arn)
+    ? one(module.mail[*].ses_identity_arn)
   : "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/${local.zone_name}")
 }
 
@@ -36,9 +36,9 @@ data "aws_caller_identity" "current" {}
 
 data "aws_region" "current" {}
 
-module "mailserver" {
+module "mail" {
   count  = local.manage_zone ? 1 : 0
-  source = "./modules/mailserver"
+  source = "./modules/mail"
 
   name            = var.NAME
   domain_name     = var.DOMAIN_NAME
@@ -82,4 +82,9 @@ module "site" {
   force_destroy     = !var.PROTECT_DATA
   api_origins       = local.has_domain ? module.lab_api[0].api_origins : []
   api_function_arns = local.has_domain ? module.lab_api[0].function_arns : {}
+}
+
+moved {
+  from = module.mailserver
+  to   = module.mail
 }

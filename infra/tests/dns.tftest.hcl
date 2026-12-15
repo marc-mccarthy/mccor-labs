@@ -5,7 +5,7 @@ mock_provider "aws" {
 }
 
 override_module {
-  target = module.mailserver
+  target = module.mail
   outputs = {
     ses_identity_arn = "arn:aws:ses:us-east-1:111111111111:identity/example.com"
   }
@@ -102,7 +102,7 @@ run "prod_owns_the_zone" {
   }
 
   assert {
-    condition     = length(module.mailserver) == 1 && local.ses_identity_arn == "arn:aws:ses:us-east-1:111111111111:identity/example.com"
+    condition     = length(module.mail) == 1 && local.ses_identity_arn == "arn:aws:ses:us-east-1:111111111111:identity/example.com"
     error_message = "The prod stack must own the mail records and send through its own SES identity."
   }
 }
@@ -138,7 +138,7 @@ run "dev_writes_into_the_parent_zone" {
   }
 
   assert {
-    condition     = length(module.mailserver) == 0 && local.ses_identity_arn == "arn:aws:ses:us-east-1:111111111111:identity/example.com"
+    condition     = length(module.mail) == 0 && local.ses_identity_arn == "arn:aws:ses:us-east-1:111111111111:identity/example.com"
     error_message = "The dev stack must have no mail records and send through the parent domain's SES identity."
   }
 

@@ -5,7 +5,7 @@ mock_provider "aws" {
 }
 
 override_module {
-  target = module.mailserver
+  target = module.mail
   outputs = {
     ses_identity_arn = "arn:aws:ses:us-east-1:111111111111:identity/example.com"
   }

@@ -25,8 +25,8 @@ infra/
   backend.tf                     <- S3 state backend for the main stack
   main.tf, dns.tf, iam.tf, alerts.tf, evals.tf, variables.tf, outputs.tf
   bootstrap/                     <- applied by hand once: state bucket, delegation set, CI role, budget, registered domain
-  modules/                       <- static_site, certificate, lab_api, mailserver (mail DNS, SES identity)
-                                    (static_site, lab_api and mailserver carry their own tests/)
+  modules/                       <- static_site, certificate, lab_api, mail (mail DNS, SES identity, bounce alarm)
+                                    (static_site, lab_api and mail carry their own tests/)
   tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
 app/
   web/                   <- the real site (Next.js static export)

@@ -8,8 +8,6 @@ Every Cloudflare app and MCP server answers at `<worker-name>.mccorlabs.com`, wi
 `<worker-name>-dev.mccorlabs.com`. A new app is one small step. The website stays on AWS under
 this repo's Terraform.
 
-The EC2 mail server is gone and mail runs on the hosted provider ([README](../../README.md#mail)).
-
 ## How well this is checked
 
 - The DNS move and the app steps were written on 2026-12-14 and checked by two independent

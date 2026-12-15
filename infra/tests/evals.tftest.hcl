@@ -65,7 +65,6 @@ variables {
   NAME                  = "t"
   DOMAIN_NAME           = "example.com"
   DELEGATION_SET_ID     = "N1234567890"
-  MAILBOXES             = { marcm = "Marc M" }
   ADMIN_MAILBOX         = "marcm"
   ALERT_EMAIL           = "alerts@example.com"
   GITHUB_SUBJECT_PREFIX = "repo:owner@1/repo@2"

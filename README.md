@@ -3,7 +3,7 @@
 All Terraform. The static site costs almost nothing to run. Two stacks:
 
 - **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the Route 53 delegation set, the GitHub Actions Terraform role, the budget alert and, once the domain is in Route 53, the registered domain. You apply it by hand, once.
-- **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail server for that domain. A merge to `main` applies it through GitHub Actions. With an empty `domain_name` it deploys only the site, on its CloudFront domain.
+- **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```
 Browser ──> Route 53 ──> CloudFront ──> S3   (website files)
@@ -25,7 +25,7 @@ infra/
   backend.tf                     <- S3 state backend for the main stack
   main.tf, dns.tf, iam.tf, variables.tf, outputs.tf
   bootstrap/                     <- applied by hand once: state bucket, delegation set, CI role, budget, registered domain
-  modules/                       <- static_site, certificate, mailserver
+  modules/                       <- static_site, certificate, lab_api, mailserver (mail DNS, SES identity, alerts topic)
                                     (static_site carries its own tests/)
   tests/                         <- publish-guard.sh tests
 app/
@@ -40,17 +40,17 @@ app.env                  <- settings as op:// references into 1Password
 
 ## Cost
 
-| Piece              | Cost                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| Domain             | whatever your registrar charges you yearly                                            |
-| Route 53 DNS zone  | $0.50/month                                                                           |
-| HTTPS certificates | $0                                                                                    |
-| S3 + CloudFront    | pennies at low traffic                                                                |
-| Mail server        | an EC2 instance (`instance_type`), an EBS volume (`mail_volume_gb`) and an Elastic IP |
-| Budget alerts      | $0                                                                                    |
+| Piece              | Cost                                                       |
+| ------------------ | ---------------------------------------------------------- |
+| Domain             | whatever your registrar charges you yearly                 |
+| Route 53 DNS zone  | $0.50/month                                                |
+| HTTPS certificates | $0                                                         |
+| S3 + CloudFront    | pennies at low traffic                                     |
+| Mailboxes          | whatever your hosted mail provider charges; nothing on AWS |
+| Budget alerts      | $0                                                         |
 
-The Route 53 zone and the mail server are the _fixed_ costs. With an empty
-`domain_name` neither is created.
+The Route 53 zone is the _fixed_ cost. With an empty `domain_name` it is not
+created.
 
 ## One-time setup
 
@@ -72,7 +72,7 @@ r aws sts get-caller-identity
 
 ### 2. Fill in your settings
 
-Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `MAILBOXES` (a Terraform map of mailbox to sender display name, e.g. `{ marcm = "Marc McCarthy" }`; the server stamps that name on outgoing mail), `ADMIN_MAILBOX`, `INSTANCE_TYPE`, `MAIL_VOLUME_GB`, `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Don't edit `app.env` itself. It's committed, and it only holds `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
+Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. Don't edit `app.env` itself. It's committed, and it only holds `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
 
 Two fields need care. `DELEGATION_SET_ID` is the one you fill in after step 3, from the bootstrap output. `DOMAIN_REGISTRAR_IS_ROUTE53` stays `false` until the domain has been transferred to Route 53. `DOMAIN_CONTACT` holds the registrant contact as JSON, or the literal `null` until then, and is never left empty.
 
@@ -131,7 +131,7 @@ r env TF_VAR_PROTECT_DATA=false terraform -chdir=infra apply -target=module.site
 r env TF_VAR_PROTECT_DATA=false terraform -chdir=infra destroy
 ```
 
-**This permanently deletes the live site, every file in it and the mail server with its mail volume.**
+**This permanently deletes the live site, every file in it and the DNS zone with its mail records.**
 
 The bootstrap stack in `infra/bootstrap` is permanent: its state bucket and delegation set carry `prevent_destroy`, so there is no destroy step for it. The zone's name servers survive a destroy because they belong to the delegation set.
 

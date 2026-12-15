@@ -33,18 +33,15 @@ module "mailserver" {
   count  = local.has_domain ? 1 : 0
   source = "./modules/mailserver"
 
-  name           = var.NAME
-  domain_name    = var.DOMAIN_NAME
-  zone_id        = aws_route53_zone.this[0].zone_id
-  mailboxes      = var.MAILBOXES
-  admin_mailbox  = var.ADMIN_MAILBOX
-  alert_email    = var.ALERT_EMAIL
-  instance_type  = var.INSTANCE_TYPE
-  mail_volume_gb = var.MAIL_VOLUME_GB
-  mx             = var.MAIL_MX
-  spf_include    = var.MAIL_SPF_INCLUDE
-  cnames         = var.MAIL_CNAMES
-  verify_txt     = var.MAIL_VERIFY_TXT
+  name          = var.NAME
+  domain_name   = var.DOMAIN_NAME
+  zone_id       = aws_route53_zone.this[0].zone_id
+  admin_mailbox = var.ADMIN_MAILBOX
+  alert_email   = var.ALERT_EMAIL
+  mx            = var.MAIL_MX
+  spf_include   = var.MAIL_SPF_INCLUDE
+  cnames        = var.MAIL_CNAMES
+  verify_txt    = var.MAIL_VERIFY_TXT
 }
 
 module "certificate" {

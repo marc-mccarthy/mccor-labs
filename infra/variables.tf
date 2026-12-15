@@ -57,36 +57,14 @@ variable "PROTECT_DATA" {
   default     = true
 }
 
-variable "MAILBOXES" {
-  description = "Mailbox local part => sender display name. marcm = \"Marc McCarthy\" creates marcm@<domain_name>, and the server stamps that name on everything it sends from that address, whatever the mail app."
-  type        = map(string)
-
-  validation {
-    condition     = length(var.MAILBOXES) > 0
-    error_message = "mailboxes is empty. A mail server with no mailboxes accepts mail it cannot deliver."
-  }
-}
-
 variable "ADMIN_MAILBOX" {
-  description = "Which mailbox receives postmaster@, abuse@ and DMARC reports. Must be a key in mailboxes."
+  description = "Local part of the mailbox that receives the contact form, e.g. marcm. The mailbox itself is created at the mail provider."
   type        = string
 
   validation {
-    condition     = contains(keys(var.MAILBOXES), var.ADMIN_MAILBOX)
-    error_message = "admin_mailbox must name one of the mailboxes. Left to chance it falls to whoever sorts first alphabetically, and moves when you hire someone."
+    condition     = can(regex("^[a-z0-9][a-z0-9._-]{0,63}$", var.ADMIN_MAILBOX))
+    error_message = "admin_mailbox must be a mailbox name: lowercase letters, numbers, dot, dash or underscore."
   }
-}
-
-variable "INSTANCE_TYPE" {
-  description = "EC2 instance type for the mail server. t4g.small (2GB) is the smallest size that runs the mail stack and its spam filter safely -- it matches docker-mailserver's own recommended figure. t4g.micro (1GB) is below that floor and risks the kernel OOM-killing Rspamd, which fails open and stops filtering silently; do not use it to save money. Changing this resizes in place rather than rebuilding, but the instance stops and starts, so mail is deferred for a few minutes."
-  type        = string
-  default     = "t4g.small"
-}
-
-variable "MAIL_VOLUME_GB" {
-  description = "Size in GB of the separate EBS volume holding mail, kept off the root disk so rebuilding the server never touches mail. Terraform only grows the volume -- it never shrinks it. After apply, the box itself still needs `resize2fs` run on the mail filesystem before the extra space is usable."
-  type        = number
-  default     = 20
 }
 
 variable "MAIL_MX" {

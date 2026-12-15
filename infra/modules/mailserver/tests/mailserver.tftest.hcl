@@ -1,24 +1,13 @@
 mock_provider "aws" {
-  mock_data "aws_iam_policy_document" {
-    defaults = { json = "{\"Version\":\"2012-10-17\"}" }
-  }
-
-  mock_data "aws_availability_zones" {
-    defaults = { names = ["us-east-1a"] }
-  }
-
   mock_resource "aws_ses_domain_dkim" {
     defaults = { dkim_tokens = ["a", "b", "c"] }
   }
 }
 
-mock_provider "random" {}
-
 variables {
   name          = "t"
   domain_name   = "example.com"
   zone_id       = "Z1"
-  mailboxes     = { marcm = "Marc M" }
   admin_mailbox = "marcm"
   alert_email   = "ops@example.net"
   mx            = { "mx.example.net" = 50 }
@@ -105,35 +94,16 @@ run "bimi" {
   }
 }
 
-run "sender_names" {
+run "site_sending_kept" {
   command = plan
 
-  variables {
-    mailboxes = { marcm = "Marc McCarthy", mariem = "Marie O'Neil-Smith Jr." }
+  assert {
+    condition     = aws_ses_domain_identity.main.domain == "example.com" && length(aws_route53_record.dkim) == 3
+    error_message = "The SES identity and its three signing records must stay, or the website cannot send mail."
   }
 
   assert {
-    condition     = aws_ssm_parameter.sender_name["marcm"].name == "/t/mail/_names/marcm"
-    error_message = "Sender names must live under <prefix>/_names so the account sync skips them."
+    condition     = aws_sns_topic.alerts.name == "t-mail-alerts" && aws_cloudwatch_metric_alarm.bounces.alarm_name == "t-mail-ses-bounce-rate"
+    error_message = "The alerts topic and the SES bounce alarm must keep their names, so nothing is re-created."
   }
-
-  assert {
-    condition     = aws_ssm_parameter.sender_name["marcm"].value == "Marc McCarthy" && aws_ssm_parameter.sender_name["marcm"].type == "String"
-    error_message = "Each mailbox's display name must be published as a plain String parameter."
-  }
-
-  assert {
-    condition     = aws_ssm_parameter.sender_name["mariem"].value == "Marie O'Neil-Smith Jr."
-    error_message = "Apostrophes, dashes and dots must be allowed in names."
-  }
-}
-
-run "rejects_unsafe_sender_name" {
-  command = plan
-
-  variables {
-    mailboxes = { marcm = "Marc \"x\" <evil@example.org>" }
-  }
-
-  expect_failures = [var.mailboxes]
 }

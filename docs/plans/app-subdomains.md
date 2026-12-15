@@ -96,13 +96,13 @@ Per app:
       The `develop` branch is deleted.
 - Both repos leave `dependabot/**` out of the push trigger (Sleeper #12, MNdex #24): Dependabot runs
   get no 1Password secret, so their deploy would fail.
-- [ ] T3. `medicarepro-crm-mcp-server`, Marc's deployment. `.env.marc-dev` beside `.env.marc`, item
+- [x] T3. `medicarepro-crm-mcp-server`, Marc's deployment. `.env.marc-dev` beside `.env.marc`, item
       `MedicarePRO CRM MCP Server Marc Dev`, its own KV, and its own Access for SaaS app whose
       redirect is the dev `/callback`. `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` use the dev address.
       `PRODUCTION_WRITES_ENABLED=false` by default, because dev talks to the real CRM; the owner
-      flips it for a write test. Owned by session `medicarepro-dev-worker-setup`, which built the
-      dev Worker `medicarepro-crm-mcp-server-dev` on its branch `feat/dev-environment`, deployed
-      from `develop`; it has the any-branch rule to apply.
+      flips it for a write test. Done 2026-12-15 by session `medicarepro-dev-worker-setup`: PR #2
+      merged to `main` with the any-branch rule; the branch push deployed dev and the merge
+      deployed live, both green; dev `/mcp` answers 401 without sign-in; only `main` remains.
 - [ ] T4. `ourfamilywizard-mcp-server`. Item `OurFamilyWizard MCP Server Dev`, its own KV; the
       Durable Object is per Worker. The repo's rule forbids agents running its code, so the
       assistant writes the files and the owner runs `worker:deploy:dev`. CI there does not deploy,

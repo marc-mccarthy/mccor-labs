@@ -93,8 +93,9 @@ their code is the reference (map under "Live lab plan").
   `infra/modules/static_site/main.tf` applied and fails on any violation; then Lead A switches the
   header from `Content-Security-Policy-Report-Only` (`main.tf:101`) to enforced. Enforcing as written
   blocks WebAssembly (no `'wasm-unsafe-eval'`) and any off-origin fetch (`connect-src 'self'`).
-- Done on `feat/site-fixes`: DMARC `p=quarantine` (`infra/modules/mailserver/main.tf:323`; outbound
-  mail is DKIM-signed by SES with the domain key, so it still passes); CAA at the apex allowing only
+- Done: DMARC is enforced. Since 2026-12-15 it is the mail provider's policy, `p=reject`, through a
+  `_dmarc` entry in `MAIL_CNAMES` ([hosted-mailboxes.md](hosted-mailboxes.md)); site mail is
+  DKIM-signed by SES with the domain key, so it still passes. CAA at the apex allowing only
   `amazon.com` and `letsencrypt.org`, no wildcards (`infra/dns.tf`, test `infra/tests/dns.tftest.hcl`).
   Live after merge and deploy; check the terraform plan in the deploy run.
 - Not doing: TLS-RPT (large providers report only for domains with MTA-STS or DANE) and MTA-STS (needs
@@ -225,7 +226,6 @@ Pause each finished clip on its last frame and screenshot it. Use that screensho
 - Case-study pages `/work/[slug]` (blocked on real projects and permission).
 - Cloudflare Turnstile on the contact form if spam gets past the honeypot (the limit today is the
   DynamoDB daily cap, not API Gateway).
-- Webmail (mail v2).
 
 ## Roadmap not started
 
@@ -392,7 +392,7 @@ From the panel document section 3.7, with Nova and Guardrails prices verified.
 
 - Expected at an assumed 3,000 visitors a month: about 1.33 USD a month for phases 2 and 3; phases 0 and 1 are near zero.
 - Worst case bounded by caps: about 11.19 USD a month for the lab (`app/api/src/lib/cost.ts`, `cost.test.ts:47`), plus about 1.80 USD per 10 million raw POSTs that reach Lambda before the counter rejects them.
-- The account budget is 25 USD a month and also covers the mail stack; check the combined worst case before phase 2 ships.
+- The account budget is 25 USD a month. Mailboxes moved to a hosted provider on 2026-12-15, so mail no longer draws on it; check the worst case before phase 2 ships.
 
 ### Testing and quality gates
 
@@ -531,7 +531,7 @@ Worst case per month at the caps, from `config.ts` constants (computed in P2-T5,
 | Lab total                                                                             |               |                | 11.1857     |
 | Raw POSTs rejected before the counter (spec)                                          |               | per 10 million | 1.80        |
 
-DynamoDB writes (one per run, on-demand) and SSM standard `GetParameter` add well under 0.01 USD a month. The account budget is 25 USD and also covers the mail stack. P2-T34 checks mail actual plus 11.19 plus 1.80 is at most 25.
+DynamoDB writes (one per run, on-demand) and SSM standard `GetParameter` add well under 0.01 USD a month. The account budget is 25 USD; mail no longer draws on it. P2-T34 checks the rest of the account's actual spend plus 11.19 plus 1.80 is at most 25.
 
 ### File Structure
 
@@ -2432,7 +2432,7 @@ pnpm -F api exec esbuild scripts/worst-case.ts --bundle --platform=node --format
 
 Expected: `labMonthlyUsd` about 11.19.
 
-- [ ] **Step 2: mail stack and everything else, last full month**
+- [ ] **Step 2: everything else in the account, last full month**
 
 ```bash
 r() { op run --env-file=app.env -- env -u AWS_PROFILE "$@"; }

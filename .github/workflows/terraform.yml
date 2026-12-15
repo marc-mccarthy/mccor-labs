@@ -36,10 +36,6 @@ jobs:
         run: bash scripts/plan-guard.test.sh
       - name: Publish guard test
         run: bash infra/tests/publish-guard.test.sh
-      - name: Mailbox sync test
-        run: bash infra/tests/sync-accounts.test.sh
-      - name: Sender name sync test
-        run: bash infra/tests/sync-names.test.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:

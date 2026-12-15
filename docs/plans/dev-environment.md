@@ -193,4 +193,7 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - That deleting the `authorization` header in the viewer function is enough for Lambda OAC. If
   dev's `POST /api/feedback` with the password fails at T8.ST7, fall back to an open dev API like
   LBG and tell the owner.
+- That `op run` resolves an empty 1Password field to an empty value rather than failing. The prod
+  item's `BASIC_AUTH_*` fields are empty, and the deploy job's live check reads them. The first
+  prod plan or deploy after T6 settles it.
 - That the browser resends basic-auth credentials on the site's `fetch` calls. Checked at T8.ST7.

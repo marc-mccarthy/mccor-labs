@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -12,9 +12,13 @@ on:
         description: Full 40-character commit SHA to redeploy
         type: string
         default: ''
+      env:
+        description: prod or dev; must match the branch the run starts from
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-deploy
+  group: ${{ github.workflow }}-deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -24,6 +28,27 @@ env:
   AWS_REGION: us-east-1
 
 jobs:
+  resolve:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      env: ${{ steps.resolve.outputs.env }}
+      branch: ${{ steps.resolve.outputs.branch }}
+      env_file: ${{ steps.resolve.outputs.env_file }}
+      state_key: ${{ steps.resolve.outputs.state_key }}
+      tf_role_arn: ${{ steps.resolve.outputs.tf_role_arn }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: scripts
+      - id: resolve
+        env:
+          BRANCH: ${{ github.ref_name }}
+          REQUESTED: ${{ inputs.env }}
+        run: bash scripts/resolve-env.sh "$BRANCH" "$REQUESTED" >>"$GITHUB_OUTPUT"
+
   ci:
     uses: ./.github/workflows/ci.yml
     with:
@@ -31,7 +56,7 @@ jobs:
       e2e: false
 
   build:
-    needs: [ci]
+    needs: [resolve, ci]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
@@ -43,12 +68,14 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
-      - name: Require commit on main
+      - name: Require commit on the deploy branch
+        env:
+          BRANCH: ${{ needs.resolve.outputs.branch }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main
+          git fetch --no-tags origin "$BRANCH"
           if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
-            echo "::error::$(git rev-parse HEAD) is not an ancestor of main; refusing to deploy" >&2
+            echo "::error::$(git rev-parse HEAD) is not an ancestor of $BRANCH; refusing to deploy" >&2
             exit 1
           fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -70,9 +97,10 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          ENV_FILE: ${{ needs.resolve.outputs.env_file }}
         run: |
           set -euo pipefail
-          grep -E '^(NEXT_PUBLIC_|DOMAIN_NAME=)' app.env >"$RUNNER_TEMP/build.env"
+          grep -E '^(NEXT_PUBLIC_|DOMAIN_NAME=)' "$ENV_FILE" >"$RUNNER_TEMP/build.env"
           op run --no-masking --env-file="$RUNNER_TEMP/build.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN bash -c '
             set -euo pipefail
             test -n "$DOMAIN_NAME" || { echo "::error::DOMAIN_NAME is empty" >&2; exit 1; }
@@ -92,7 +120,7 @@ jobs:
           retention-days: 1
 
   terraform:
-    needs: build
+    needs: [resolve, build]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -121,16 +149,20 @@ jobs:
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
-          role-to-assume: arn:aws:iam::150701180133:role/mccorlabs-github-terraform
+          role-to-assume: ${{ needs.resolve.outputs.tf_role_arn }}
           aws-region: ${{ env.AWS_REGION }}
           role-duration-seconds: 7200
-      - run: terraform -chdir=infra init
+      - name: Init
+        env:
+          STATE_KEY: ${{ needs.resolve.outputs.state_key }}
+        run: terraform -chdir=infra init -backend-config="key=$STATE_KEY"
       - name: Plan
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          ENV_FILE: ${{ needs.resolve.outputs.env_file }}
         run: |
           set -euo pipefail
-          grep '^TF_VAR_' app.env >"$RUNNER_TEMP/tf.env"
+          grep '^TF_VAR_' "$ENV_FILE" >"$RUNNER_TEMP/tf.env"
           op run --no-masking --env-file="$RUNNER_TEMP/tf.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN \
             terraform -chdir=infra plan -lock-timeout=10m -out="$RUNNER_TEMP/tfplan"
       - name: Plan summary
@@ -157,7 +189,7 @@ jobs:
           done
 
   deploy:
-    needs: [build, terraform]
+    needs: [resolve, build, terraform]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
@@ -212,17 +244,44 @@ jobs:
           aws s3 sync out/ "s3://$BUCKET/" --no-progress --delete \
             --exclude '_next/static/*' --exclude 'media/*' --exclude 'fonts/*' \
             --cache-control "public, max-age=0, s-maxage=86400, must-revalidate"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: src
+          sparse-checkout: |
+            app.env
+            app.dev.env
+          sparse-checkout-cone-mode: false
+      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
       - name: Verify serving
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          ENV_FILE: src/${{ needs.resolve.outputs.env_file }}
         run: |
           set -euo pipefail
-          code=000
-          for i in $(seq 1 30); do
-            code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$SITE/" || echo 000)
-            test "$code" = 200 && break
-            sleep 10
-          done
-          test "$code" = 200 || { echo "::error::$SITE returned $code" >&2; exit 1; }
-          curl -fsS --max-time 20 "$SITE/robots.txt" | grep -qF "Sitemap: $SITE/sitemap.xml"
-          font=$(grep -oE '/fonts/[^"]+\.woff2' out/index.html | head -n 1)
-          test -n "$font" || { echo "::error::no font reference in out/index.html" >&2; exit 1; }
-          curl -fsSI --max-time 20 "$SITE$font" | grep -i '^cache-control:' | grep -q immutable
+          { grep -E '^TF_VAR_BASIC_AUTH_(USER|PASSWORD)=' "$ENV_FILE" || true; } >"$RUNNER_TEMP/auth.env"
+          op run --no-masking --env-file="$RUNNER_TEMP/auth.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN bash -c '
+            set -euo pipefail
+            cfg="$RUNNER_TEMP/curl.cfg"
+            install -m 600 /dev/null "$cfg"
+            if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
+              echo "::add-mask::$TF_VAR_BASIC_AUTH_PASSWORD"
+              printf "user = \"%s:%s\"\n" "$TF_VAR_BASIC_AUTH_USER" "$TF_VAR_BASIC_AUTH_PASSWORD" >"$cfg"
+            fi
+            code=000
+            for i in $(seq 1 30); do
+              code=$(curl -sS -K "$cfg" --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/" || echo 000)
+              test "$code" = 200 && break
+              sleep 10
+            done
+            test "$code" = 200 || { echo "::error::$SITE returned $code" >&2; exit 1; }
+            curl -fsS -K "$cfg" --max-time 20 "$SITE/robots.txt" | grep -qF "Sitemap: $SITE/sitemap.xml"
+            font=$(grep -oE "/fonts/[^\"]+\.woff2" out/index.html | head -n 1)
+            test -n "$font" || { echo "::error::no font reference in out/index.html" >&2; exit 1; }
+            curl -fsSI -K "$cfg" --max-time 20 "$SITE$font" | grep -i "^cache-control:" | grep -q immutable
+            if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
+              page=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/")
+              api=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" -X POST "$SITE/api/feedback")
+              test "$page" = 401 || { echo "::error::$SITE/ without the password returned $page, not 401" >&2; exit 1; }
+              test "$api" = 401 || { echo "::error::POST $SITE/api/feedback without the password returned $api, not 401" >&2; exit 1; }
+            fi
+            rm -f "$cfg"'

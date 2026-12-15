@@ -55,7 +55,7 @@ variable "spf_include" {
 }
 
 variable "cnames" {
-  description = "Label under domain_name => CNAME target, for the mail provider's signing records."
+  description = "Label under domain_name => CNAME target, for the mail provider's signing records. A _dmarc entry replaces the module's own DMARC policy with the provider's."
   type        = map(string)
 }
 

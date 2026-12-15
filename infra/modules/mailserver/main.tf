@@ -27,6 +27,8 @@ locals {
     "v=spf1 include:${var.spf_include} include:amazonses.com -all",
     var.verify_txt,
   ])
+
+  dmarc_cname = lookup(var.cnames, "_dmarc", "")
 }
 
 resource "aws_ses_domain_identity" "main" {
@@ -332,7 +334,7 @@ resource "aws_route53_record" "spf" {
 }
 
 resource "aws_route53_record" "mail_cname" {
-  for_each = var.cnames
+  for_each = { for label, target in var.cnames : label => target if label != "_dmarc" }
 
   zone_id = var.zone_id
   name    = "${each.key}.${var.domain_name}"
@@ -341,12 +343,13 @@ resource "aws_route53_record" "mail_cname" {
   records = [each.value]
 }
 
+# One resource for both forms: a CNAME cannot share a name with a TXT, so switching replaces the record in order.
 resource "aws_route53_record" "dmarc" {
   zone_id = var.zone_id
   name    = "_dmarc.${var.domain_name}"
-  type    = "TXT"
+  type    = local.dmarc_cname == "" ? "TXT" : "CNAME"
   ttl     = 600
-  records = ["v=DMARC1; p=quarantine; rua=mailto:${var.admin_mailbox}@${var.domain_name}"]
+  records = [local.dmarc_cname == "" ? "v=DMARC1; p=quarantine; rua=mailto:${var.admin_mailbox}@${var.domain_name}" : local.dmarc_cname]
 }
 
 resource "aws_route53_record" "bimi" {

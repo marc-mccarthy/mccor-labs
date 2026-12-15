@@ -100,7 +100,7 @@ variable "MAIL_SPF_INCLUDE" {
 }
 
 variable "MAIL_CNAMES" {
-  description = "Label under domain_name => CNAME target, for the mail provider's signing records"
+  description = "Label under domain_name => CNAME target, for the mail provider's signing records. A _dmarc entry replaces the built-in DMARC policy with the provider's."
   type        = map(string)
 }
 

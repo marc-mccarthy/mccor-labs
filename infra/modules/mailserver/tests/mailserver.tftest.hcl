@@ -59,6 +59,33 @@ run "no_ownership_value" {
   }
 }
 
+run "own_dmarc_policy" {
+  command = plan
+
+  assert {
+    condition     = aws_route53_record.dmarc.type == "TXT" && aws_route53_record.dmarc.records == toset(["v=DMARC1; p=quarantine; rua=mailto:marcm@example.com"])
+    error_message = "With no _dmarc entry in cnames, the module must publish its own DMARC policy as TXT."
+  }
+}
+
+run "provider_dmarc_policy" {
+  command = plan
+
+  variables {
+    cnames = { "key1._domainkey" = "key1.dkim.example.net", "_dmarc" = "dmarcroot.example.net" }
+  }
+
+  assert {
+    condition     = aws_route53_record.dmarc.name == "_dmarc.example.com" && aws_route53_record.dmarc.type == "CNAME" && aws_route53_record.dmarc.records == toset(["dmarcroot.example.net"])
+    error_message = "A _dmarc entry in cnames must turn the DMARC record into a CNAME to the provider's policy."
+  }
+
+  assert {
+    condition     = keys(aws_route53_record.mail_cname) == ["key1._domainkey"]
+    error_message = "The _dmarc entry must not also be published as a second record at the same name."
+  }
+}
+
 run "bimi" {
   command = plan
 

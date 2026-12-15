@@ -40,5 +40,9 @@ if grep -qE '^(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|TF_VAR_[A-Z_]+|WITH_ENV_U
   fail "AWS keys, TF_VAR_ settings and the re-entry flag must be stripped"
 fi
 
+args=$(env PATH="$tmp:$PATH" OP_LOG="$tmp/file" bash "$script" sh -c 'printf "%s\n" "$@"' x --port "a b")
+[ "$args" = "--port
+a b" ] || fail "every argument must reach the command unchanged"
+
 if run APP_ENV=staging >/dev/null 2>&1; then fail "an unknown APP_ENV must be refused"; fi
 if env PATH="$tmp:$PATH" OP_LOG="$tmp/file" bash "$script" >/dev/null 2>&1; then fail "no command must be refused"; fi

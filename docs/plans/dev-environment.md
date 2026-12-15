@@ -108,14 +108,15 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 ### T5. Local tooling
 
-- [ ] ST1. `scripts/with-env.sh`: `APP_ENV` unset or `prod` uses `app.env`, `dev` uses
+- [x] ST1. `scripts/with-env.sh`: `APP_ENV` unset or `prod` uses `app.env`, `dev` uses
       `app.dev.env`, anything else exits 1; runs `op run`, then strips the AWS keys and every
       `TF_VAR_` setting (so a later Cloudflare token never reaches the build) and sets
       `NEXT_PUBLIC_SITE_URL`. Root `package.json` `dev` and `build` call it, so `APP_ENV=dev pnpm dev`
       works. `scripts/with-env.test.sh` covers it with a fake `op`.
-- [ ] ST2. `infra/deploy.sh` takes `APP_ENV`, picks the env file, passes
-      `-backend-config=key=dev/terraform.tfstate` for dev, and lets `NEXT_PUBLIC_GA_ID`,
-      `ROUTE53_ZONE_NAME`, `BASIC_AUTH_*` and `MAIL_*` be empty.
+- [x] ST2. `infra/deploy.sh` takes `APP_ENV`, picks the env file, passes
+      `-backend-config=key=dev/terraform.tfstate` for dev, and lets `DELEGATION_SET_ID`,
+      `ROUTE53_ZONE_NAME` and `BASIC_AUTH_*` be empty; `MAIL_*` and `NEXT_PUBLIC_GA_ID` may be empty
+      only for dev, so prod keeps its guard on them.
 
 ### T6. 1Password and env files
 

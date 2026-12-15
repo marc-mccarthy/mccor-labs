@@ -42,7 +42,8 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
       `infra/alerts.tf` with `moved` blocks. The name stays `${NAME}-mail-alerts`, so prod sees a
       move with no replace. The bounce alarm takes the topic ARN as an input.
 - [x] ST6. The evals role and its SSM parameter (`infra/evals.tf`) are prod-only.
-- [x] ST7. OIDC trust in `infra/iam.tf` uses `refs/heads/${local.branch}`.
+- [x] ST7. OIDC trust in `infra/iam.tf` uses `local.ci_trust`: prod StringEquals `refs/heads/main`,
+      dev StringLike `refs/heads/*`.
 - [x] ST8. The kill-flag SSM path is built from the name:
       `/${var.name}/labs/should-this-be-ai/enabled` (`modules/lab_api/lab_iam.tf`). Prod NAME is
       `mccorlabs`, so prod's path does not change.
@@ -85,11 +86,12 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 
 - [x] ST1. `scripts/resolve-env.sh` and `scripts/resolve-env.test.sh`: `main` gives `prod`,
       `app.env`, `terraform.tfstate`, `mccorlabs-github-terraform`; any other branch gives `dev`,
-      `app.dev.env`, `dev/terraform.tfstate`, `mccorlabs-dev-github-terraform`; any other branch
-      fails; a dispatch `env` input must match the branch.
+      `app.dev.env`, `dev/terraform.tfstate`, `mccorlabs-dev-github-terraform`; a dispatch `env`
+      input must match the branch.
 - [x] ST2. `deploy.yml`: push triggers for every branch except `dependabot/**`, dispatch `env` input, a `resolve`
       job, the ancestor check on the resolved branch, the resolved env file for build and plan,
-      `init -backend-config="key=<state_key>"`, the role from resolve, a concurrency group per branch.
+      `init -backend-config="key=<state_key>"`, the role from resolve, a concurrency group per environment; `resolve` skips tag runs and branch
+      deletions, and the ancestor check fetches `refs/heads/<branch>`.
 - [x] ST3. Dev live checks: with the password, `/` returns 200 and the robots line is present;
       without it, `/` and `POST /api/feedback` return 401. Prod checks unchanged.
 - [x] ST3a. The dev terraform job sets no `environment:`: the dev role trusts only the
@@ -143,8 +145,9 @@ creates the "McCor Labs Dev" 1Password item. The mail removal that had to come f
 - [x] ST1. Tests for the changed files only; `terraform fmt`, `validate`, `tflint`.
 - [x] ST2. Laptop plan against prod state: the topic moves, no destroys or replaces.
 - [x] ST3. Bootstrap apply from the laptop, on the owner's OK.
-- [x] ST4. Superseded: `develop` was created, then the owner moved to "any non-main branch"; delete
-      the remote `develop` branch and re-apply the bootstrap for the new dev role trust.
+- [ ] ST4. The owner moved from `develop` to "any non-main branch" after `develop` was created:
+      re-apply the bootstrap for the new dev role trust (before any push), then delete the remote
+      `develop` branch.
 - [ ] ST5. Push `feat/dev-environment`: under the new rule that push deploys dev. CI builds dev from nothing and writes the
       `dev.mccorlabs.com` A/AAAA and ACM validation records into the existing zone. Nothing to do
       in Route 53 by hand.

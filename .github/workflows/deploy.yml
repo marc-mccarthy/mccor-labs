@@ -29,6 +29,7 @@ env:
 
 jobs:
   resolve:
+    if: github.ref_type == 'branch' && !github.event.deleted
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
@@ -49,6 +50,7 @@ jobs:
         run: bash scripts/resolve-env.sh "$BRANCH" "$REQUESTED" >>"$GITHUB_OUTPUT"
 
   ci:
+    if: github.ref_type == 'branch' && !github.event.deleted
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ github.event.inputs.ref || github.sha }}
@@ -72,7 +74,7 @@ jobs:
           BRANCH: ${{ needs.resolve.outputs.branch }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "$BRANCH"
+          git fetch --no-tags origin "refs/heads/$BRANCH"
           if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
             echo "::error::$(git rev-parse HEAD) is not an ancestor of $BRANCH; refusing to deploy" >&2
             exit 1

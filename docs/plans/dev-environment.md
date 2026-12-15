@@ -38,28 +38,28 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 
 ### T1. Terraform root: one root, two environments
 
-- [ ] ST1. Variables in `infra/variables.tf`:
+- [x] ST1. Variables in `infra/variables.tf`:
   - `ENV`: validated to `prod|dev` (today a tag only).
   - `ROUTE53_ZONE_NAME`: default `""`; required when ENV is dev; must be a parent of DOMAIN_NAME.
   - `MAIL_*`: empty defaults, enforced only when the zone is managed (the mail module rejects an
     empty MX or SPF include).
-- [ ] ST2. Locals in `infra/main.tf`: `manage_zone = has_domain && ROUTE53_ZONE_NAME == ""`;
+- [x] ST2. Locals in `infra/main.tf`: `manage_zone = has_domain && ROUTE53_ZONE_NAME == ""`;
       `zone_id` from `aws_route53_zone.this` or a new `data.aws_route53_zone.parent`; `hostnames`
       gets `www.` only when `manage_zone`; `branch = ENV == "dev" ? "develop" : "main"`.
-- [ ] ST3. Every `aws_route53_zone.this[0].zone_id` use (`main.tf`, `dns.tf`) becomes
+- [x] ST3. Every `aws_route53_zone.this[0].zone_id` use (`main.tf`, `dns.tf`) becomes
       `local.zone_id`. The zone resource and CAA record are gated on `manage_zone`.
-- [ ] ST4. `module.mail` (renamed from `mailserver`) is gated on `manage_zone`. Dev's contact Lambda sends through
+- [x] ST4. `module.mail` (renamed from `mailserver`) is gated on `manage_zone`. Dev's contact Lambda sends through
       prod's SES identity: ARN `arn:aws:ses:us-east-1:<account>:identity/<zone>`, from
       `website@<zone>`, to `<ADMIN_MAILBOX>@<zone>`. Prod values do not change.
-- [ ] ST5. The SNS alerts topic and its email subscription move from the mail module to
+- [x] ST5. The SNS alerts topic and its email subscription move from the mail module to
       `infra/alerts.tf` with `moved` blocks. The name stays `${NAME}-mail-alerts`, so prod sees a
       move with no replace. The bounce alarm takes the topic ARN as an input.
-- [ ] ST6. The evals role and its SSM parameter (`infra/evals.tf`) are prod-only.
-- [ ] ST7. OIDC trust in `infra/iam.tf` uses `refs/heads/${local.branch}`.
-- [ ] ST8. The kill-flag SSM path is built from the name:
+- [x] ST6. The evals role and its SSM parameter (`infra/evals.tf`) are prod-only.
+- [x] ST7. OIDC trust in `infra/iam.tf` uses `refs/heads/${local.branch}`.
+- [x] ST8. The kill-flag SSM path is built from the name:
       `/${var.name}/labs/should-this-be-ai/enabled` (`modules/lab_api/lab_iam.tf`). Prod NAME is
       `mccorlabs`, so prod's path does not change.
-- [ ] ST9. Tests: dev-mode `run` blocks in `infra/tests/dns.tftest.hcl` and `evals.tftest.hcl` (no
+- [x] ST9. Tests: dev-mode `run` blocks in `infra/tests/dns.tftest.hcl` and `evals.tftest.hcl` (no
       zone resource, parent zone looked up, no `www`, no mail module, no evals role, trust on
       `develop`); `lab.tftest.hcl` asserts on the name-derived path; `mail.tftest.hcl` for
       the topic move.
@@ -115,8 +115,10 @@ finishes the mail removal first; the assistant creates the "McCor Labs Dev" 1Pas
 - [ ] ST2. Create "McCor Labs Dev" in vault "McCor Labs" with `op`: prod fields copied; changed
       `NAME=mccorlabs-dev`, `ENV=dev`, `DOMAIN_NAME=dev.mccorlabs.com`,
       `ROUTE53_ZONE_NAME=mccorlabs.com`, `NEXT_PUBLIC_GA_ID` empty, `BASIC_AUTH_USER=dev`, a
-      generated 24-character `BASIC_AUTH_PASSWORD`; `DELEGATION_SET_ID` and `MAIL_*` dropped. Field
-      names shown to the owner before writing, never values.
+      generated 24-character `BASIC_AUTH_PASSWORD`; `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and
+      `MAIL_VERIFY_TXT` empty; `MAIL_MX` and `MAIL_CNAMES` set to `{}`, because Terraform reads an
+      empty map setting as a syntax error, and every key must exist for `op run`. Field names shown
+      to the owner before writing, never values.
 - [ ] ST3. `app.dev.env` has the same keys in the same order as `app.env`, pointing at the dev
       item. `scripts/app-env.test.sh` checks the keys match and the item names differ.
 

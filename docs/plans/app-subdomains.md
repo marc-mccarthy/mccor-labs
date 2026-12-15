@@ -64,7 +64,7 @@ Edit. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the 1Password it
 `McCor Labs/McCor Labs`.
 
 NOT PROVEN: that this token can create the zone. If it cannot, create the zone in the dashboard
-and import it.
+and import it. On 2026-12-15 the account had no zones and no Worker custom domains.
 
 ### 1.2 Terraform (assistant)
 
@@ -307,7 +307,16 @@ Scripts that call `wrangler deploy` directly pass `--domain <host>` in place of 
   Source: https://developers.cloudflare.com/workers/authorization/workers/
 - Lit & Found and Sleeper share one token today. Give Lit & Found its own, so rotating one cannot
   break the other.
-- Add a `ROOT_DOMAIN` field, value `mccorlabs.com`, to each app's 1Password item.
+- Add a `ROOT_DOMAIN` field, value `mccorlabs.com`, to each app's 1Password item. Nothing reads it
+  until the app's env file and deploy script change, so it is safe to add early.
+  - [x] Sleeper MCP Server, MNdex MCP Server (2026-12-15).
+  - [ ] Lit and Found Dev and Lit and Found Prod: `EXPO_PUBLIC_ROOT_DOMAIN`. Owner adds it in the
+        1Password app: `op item edit` refuses these two items because they are Password items with
+        an empty password ("Password item requires ps value").
+  - [ ] MedicarePRO: there are two items, "MedicarePRO CRM MCP Server Marc" and "... Nate". Which
+        one deploys the `medicarepro-crm-mcp-server` Worker is settled at its step.
+  - OurFamilyWizard gets no field early: its script already reads `CUSTOM_DOMAIN`, so filling it
+    now would break the next deploy before the zone exists.
 
 ### 3.3 Per app, in this order
 
@@ -336,8 +345,9 @@ Scripts that call `wrangler deploy` directly pass `--domain <host>` in place of 
 
 Sign-in breaks on a new hostname unless these are done first, in this order:
 
-1. Add the new hostname to its Turnstile widget. The widgets allow only the two `workers.dev` names
-   today, and every sign-in needs a Turnstile token (`src/lib/signin.ts:27`).
+1. [x] Add the new hostname to its Turnstile widget, because every sign-in needs a Turnstile token
+       (`src/lib/signin.ts:27`). Done 2026-12-15: `lit-and-found.mccorlabs.com` on "Lit & Found" and
+       `lit-and-found-dev.mccorlabs.com` on "Lit & Found Dev"; the `workers.dev` names stay.
 2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. Keep the
    `workers.dev` entries.
 3. Deploy with the domain.
@@ -466,8 +476,9 @@ Nothing changes in this repo.
 | Supabase address settings                                                              | Owner, unless a tool can set them (NOT PROVEN) |
 | 1Password fields, Terraform, deploy scripts, Turnstile hostnames, deploys, every check | Assistant                                      |
 
-NOT PROVEN: that the assistant's Cloudflare connection can write. It shows full admin rights on the
-account, but no write has been tried. The first write is Turnstile hostnames on the dev widget.
+The assistant's Cloudflare connection can write: it updated both Turnstile widgets on 2026-12-15.
+It cannot read or create API tokens (`GET /user/tokens` returns 403, "No OAuth scope covers this
+endpoint"), so every token step stays with the owner.
 
 ## Cost per month
 

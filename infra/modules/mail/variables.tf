@@ -52,3 +52,8 @@ variable "alarm_topic_arn" {
   description = "SNS topic the bounce-rate alarm publishes to"
   type        = string
 }
+
+variable "cloudflare_zone_id" {
+  description = "Cloudflare zone for domain_name"
+  type        = string
+}

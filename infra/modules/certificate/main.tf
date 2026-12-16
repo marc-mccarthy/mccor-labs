@@ -4,6 +4,10 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 6.0"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = ">= 5.30"
+    }
   }
 }
 
@@ -41,4 +45,14 @@ resource "aws_acm_certificate_validation" "this" {
   timeouts {
     create = "6h"
   }
+}
+
+resource "cloudflare_dns_record" "validation" {
+  for_each = var.cloudflare_records ? { for o in aws_acm_certificate.this.domain_validation_options : o.domain_name => o } : {}
+  zone_id  = var.cloudflare_zone_id
+  name     = trimsuffix(each.value.resource_record_name, ".")
+  type     = "CNAME"
+  content  = trimsuffix(each.value.resource_record_value, ".")
+  ttl      = 60
+  proxied  = false
 }

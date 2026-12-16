@@ -4,6 +4,8 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "cloudflare" {}
+
 override_module {
   target = module.mail
   outputs = {
@@ -72,6 +74,8 @@ variables {
   MAIL_SPF_INCLUDE      = "_spf.example.net"
   MAIL_CNAMES           = { "key1._domainkey" = "key1.dkim.example.net" }
   MAIL_VERIFY_TXT       = "example_ownership_proof=abc123"
+  CLOUDFLARE_ACCOUNT_ID = "acct123"
+  CLOUDFLARE_API_TOKEN  = "token123"
 }
 
 run "eval_policy" {

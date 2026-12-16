@@ -27,3 +27,8 @@ output "alerts_topic_arn" {
   description = "SNS topic the alarms publish to. The email subscription must be confirmed before anything alerts."
   value       = one(aws_sns_topic.alerts[*].arn)
 }
+
+output "cloudflare_name_servers" {
+  description = "The Cloudflare zone's name servers, to set at the registrar when DNS moves to Cloudflare"
+  value       = one(cloudflare_zone.this[*].name_servers)
+}

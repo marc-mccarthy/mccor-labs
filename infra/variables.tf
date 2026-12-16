@@ -149,3 +149,14 @@ variable "GITHUB_SUBJECT_PREFIX" {
     error_message = "github_subject_prefix must look like repo:<owner>@<owner_id>/<repo>@<repo_id>."
   }
 }
+
+variable "CLOUDFLARE_ACCOUNT_ID" {
+  description = "Cloudflare account that holds the zone"
+  type        = string
+}
+
+variable "CLOUDFLARE_API_TOKEN" {
+  description = "Cloudflare API token with Zone Edit and DNS Edit on the zone"
+  type        = string
+  sensitive   = true
+}

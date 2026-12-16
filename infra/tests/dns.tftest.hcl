@@ -4,6 +4,8 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "cloudflare" {}
+
 override_module {
   target = module.mail
   outputs = {
@@ -72,6 +74,8 @@ variables {
   MAIL_SPF_INCLUDE      = "_spf.example.net"
   MAIL_CNAMES           = { "key1._domainkey" = "key1.dkim.example.net" }
   MAIL_VERIFY_TXT       = "example_ownership_proof=abc123"
+  CLOUDFLARE_ACCOUNT_ID = "acct123"
+  CLOUDFLARE_API_TOKEN  = "token123"
 }
 
 run "caa_records" {
@@ -86,6 +90,16 @@ run "caa_records" {
     condition     = toset(aws_route53_record.caa[0].records) == toset(["0 issue \"amazon.com\"", "0 issue \"letsencrypt.org\"", "0 issuewild \";\""])
     error_message = "CAA must allow only ACM and Let's Encrypt and forbid wildcard certificates."
   }
+
+  assert {
+    condition     = alltrue([for r in cloudflare_dns_record.caa : r.name == "example.com" && r.type == "CAA" && r.data.flags == 0])
+    error_message = "Every Cloudflare CAA record must sit at the zone apex."
+  }
+
+  assert {
+    condition     = toset([for r in cloudflare_dns_record.caa : "${r.data.tag} ${r.data.value}"]) == toset(["issue amazon.com", "issue letsencrypt.org", "issue pki.goog; cansignhttpexchanges=yes", "issue ssl.com", "issuewild ;"])
+    error_message = "Cloudflare CAA must allow ACM and Let's Encrypt, plus Google Trust Services and SSL.com for Cloudflare's own certificates. Cloudflare adds hidden records that allow wildcards, so issuewild ; does not block them there."
+  }
 }
 
 run "prod_owns_the_zone" {
@@ -94,6 +108,16 @@ run "prod_owns_the_zone" {
   assert {
     condition     = length(aws_route53_zone.this) == 1 && length(data.aws_route53_zone.parent) == 0
     error_message = "The prod stack must create the zone and look up nothing."
+  }
+
+  assert {
+    condition     = length(cloudflare_zone.this) == 1 && cloudflare_zone.this[0].name == "example.com" && cloudflare_zone.this[0].account.id == "acct123" && length(data.cloudflare_zone.parent) == 0
+    error_message = "The prod stack must own the Cloudflare zone in the given account and look up nothing."
+  }
+
+  assert {
+    condition     = toset(keys(cloudflare_dns_record.site)) == toset(["example.com", "www.example.com"]) && alltrue([for r in cloudflare_dns_record.site : r.type == "CNAME" && r.content == "d1.cloudfront.net" && r.proxied == false])
+    error_message = "Cloudflare must copy the apex and www as DNS-only CNAMEs to CloudFront."
   }
 
   assert {
@@ -129,9 +153,24 @@ run "dev_writes_into_the_parent_zone" {
     values = { region = "us-east-1" }
   }
 
+  override_data {
+    target = data.cloudflare_zone.parent
+    values = { zone_id = "CFPARENT" }
+  }
+
   assert {
     condition     = length(aws_route53_zone.this) == 0 && length(aws_route53_record.caa) == 0
     error_message = "The dev stack must not create a zone or a CAA record."
+  }
+
+  assert {
+    condition     = length(cloudflare_zone.this) == 0 && length(cloudflare_dns_record.caa) == 0
+    error_message = "The dev stack must not create a Cloudflare zone or a Cloudflare CAA record."
+  }
+
+  assert {
+    condition     = keys(cloudflare_dns_record.site) == ["dev.example.com"] && cloudflare_dns_record.site["dev.example.com"].zone_id == "CFPARENT" && cloudflare_dns_record.site["dev.example.com"].proxied == false
+    error_message = "The dev stack must write exactly one DNS-only Cloudflare site record, into the parent zone."
   }
 
   assert {

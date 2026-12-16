@@ -95,8 +95,11 @@ their code is the reference (map under "Live lab plan").
   blocks WebAssembly (no `'wasm-unsafe-eval'`) and any off-origin fetch (`connect-src 'self'`).
 - Done: DMARC is enforced. Since 2026-12-15 it is the mail provider's policy, `p=reject`, through a
   `_dmarc` entry in `MAIL_CNAMES` ([README](../../README.md#mail)); site mail is
-  DKIM-signed by SES with the domain key, so it still passes. CAA at the apex allowing only
-  `amazon.com` and `letsencrypt.org`, no wildcards (`infra/dns.tf`, test `infra/tests/dns.tftest.hcl`).
+  DKIM-signed by SES with the domain key, so it still passes. CAA at the apex: Route 53 allows only
+  `amazon.com` and `letsencrypt.org`, no wildcards. The Cloudflare copy also allows `pki.goog` and
+  `ssl.com` for Cloudflare's own certificates, and once Cloudflare serves the zone its hidden CAA
+  records allow wildcards, so `issuewild ";"` no longer blocks them (`infra/dns.tf`, test
+  `infra/tests/dns.tftest.hcl`).
   Live after merge and deploy; check the terraform plan in the deploy run.
 - Not doing: TLS-RPT (large providers report only for domains with MTA-STS or DANE) and MTA-STS (needs
   a new `mta-sts` host and certificate; low value at this mail volume).

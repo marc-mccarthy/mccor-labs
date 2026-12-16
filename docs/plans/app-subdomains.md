@@ -14,14 +14,10 @@ this repo's Terraform.
   reviewers against the live accounts. Their fixes are folded in.
 - The plan was then adjusted for hosted mailboxes. On 2026-12-15 the mail records were compared
   with the mail module at `cf188be` and a double `_dmarc` record was fixed.
-- On 2026-12-15 Phase 1 was rewritten for [dev-environment.md](dev-environment.md): one Terraform
-  root runs as a prod stack (`local.manage_zone` true) and a dev stack (`dev.mccorlabs.com`, false).
-  It was written against that branch's uncommitted `infra/main.tf`; check it against `main` when
-  that plan merges.
-- No independent reviewer has checked the mail records or the dev-stack changes yet. Both are
-  reviewed before Phase 1 starts.
-- Phase 1 starts only after dev-environment.md reaches `main`, because both change the same
-  Terraform files.
+- Phase 1 is written for the two stacks of one Terraform root
+  ([README](../../README.md#environments)): prod (`local.manage_zone` true) and dev
+  (`dev.mccorlabs.com`, false). The dev-environment work reviewed it against its code and found
+  nothing wrong.
 - Items marked NOT PROVEN are settled by the step named next to them.
 
 ## Why DNS has to move
@@ -140,14 +136,9 @@ Nothing public changes in this phase.
 
 ### 1.2 Terraform (assistant)
 
-Two pull requests to `main`, in order. Pushing each branch deploys the dev stack; merging deploys
-prod.
-
-- **PR A, prod zone.** The Cloudflare zone and every prod record copy, gated on
-  `local.manage_zone`. The dev stack gets the provider and token but creates no Cloudflare
-  resources, because the zone does not exist until prod applies PR A.
-- **PR B, dev records.** After PR A is applied on `main`: the dev stack looks the zone up and
-  writes its own `dev` site record and ACM validation records into it.
+One pull request to `main` (branch `feat/cloudflare-dns`). The zone already exists (1.1), so the
+dev stack can look it up from the first push: pushing the branch writes dev's `dev` site and ACM
+validation records, and the merge writes prod's records into the imported zone.
 
 Files:
 
@@ -169,7 +160,7 @@ Files:
   no zone, no CAA and exactly one site record.
 - `infra/.terraform.lock.hcl`: refresh for macOS and Linux.
 
-The root code as of PR A. The `parent` lookup is the part PR B adds.
+The root code:
 
 ```hcl
 provider "cloudflare" { api_token = var.CLOUDFLARE_API_TOKEN }
@@ -187,19 +178,13 @@ resource "cloudflare_zone" "this" {
   lifecycle { prevent_destroy = true }
 }
 
-import {
-  for_each = local.manage_zone ? { zone = 0 } : {}
-  to       = cloudflare_zone.this[each.value]
-  id       = "46b9d42ea52e0d0bdb9c5c0091eda9e3"
-}
-
 data "cloudflare_zone" "parent" {
   count  = local.has_domain && !local.manage_zone ? 1 : 0
   filter = { name = local.zone_name }
 }
 
 resource "cloudflare_dns_record" "site" {
-  for_each = local.manage_zone ? toset(local.hostnames) : toset([])
+  for_each = local.has_domain ? toset(local.hostnames) : toset([])
   zone_id  = local.cloudflare_zone_id
   name     = each.value
   type     = "CNAME"
@@ -225,7 +210,7 @@ resource "cloudflare_dns_record" "caa" {
 ```
 
 In the certificate module, with a bool input `cloudflare_records` (root passes
-`local.manage_zone`). It is a bool, not a null check on the zone ID, because the zone ID is unknown
+`local.has_domain`). It is a bool, not a null check on the zone ID, because the zone ID is unknown
 until the first apply and `for_each` must be known at plan time.
 
 ```hcl
@@ -288,16 +273,13 @@ the default TXT policy. Copy the three SES signing CNAMEs and BIMI the same way,
 mail module runs only on the prod stack (`count = local.manage_zone ? 1 : 0`), so it needs no gate
 of its own.
 
-PR B changes three things: the site records' gate and the certificate module's
-`cloudflare_records` input go from `local.manage_zone` to `local.has_domain`, and the
-`data.cloudflare_zone.parent` lookup is added. The dev stack then owns `dev.mccorlabs.com` and its
-validation record in the Cloudflare zone. PR B must be applied before Phase 2.
+The dev stack owns `dev.mccorlabs.com` and its validation record in the Cloudflare zone, through
+the `parent` lookup.
 
-The zone already exists (1.1), so PR A imports it instead of creating it. The import changes
-Terraform state, so the prod apply of PR A runs only on the owner's OK. PR B deletes the `import`
-block, because it has done its job. NOT PROVEN: that an `import` block with `for_each` can target
-a `count` resource as `this[each.value]`. PR A's laptop plans for both stacks settle it; if not,
-import once from the laptop with `terraform import` on the owner's OK.
+The zone already exists (1.1), so prod imports it instead of creating it: before the merge, one
+`terraform import 'cloudflare_zone.this[0]' 46b9d42ea52e0d0bdb9c5c0091eda9e3` against prod state
+from the laptop, on the owner's OK, because it changes state. A one-off import leaves no `import`
+block behind in the code.
 
 Why CAA gains two entries: Worker custom domains use Advanced Certificates, and Cloudflare adds its
 own CAA records only for Universal SSL. `pki.goog` and `ssl.com` are added so those certificates
@@ -305,12 +287,12 @@ can be issued. Side effect: once the zone has any CAA record, Cloudflare adds hi
 allow wildcard certificates, so `issuewild ";"` no longer blocks them. Update the wording in
 `docs/plans/open-work.md` and the test message to match.
 
-Before merging each PR, run `./infra/deploy.sh plan` from the laptop for both stacks
-(`APP_ENV=dev` and prod) to prove the token and the provider work. Merge each PR on its own, with
-no site change in the same push, because website deploys depend on Cloudflare from here on.
+Before merging, run `./infra/deploy.sh plan` from the laptop for both stacks (`APP_ENV=dev` and
+prod) to prove the token and the provider work. Merge the PR on its own, with no site change in the
+same push, because website deploys depend on Cloudflare from here on.
 
 NOT PROVEN: that `data.cloudflare_zone` with `filter = { name = ... }` finds a zone that is still
-pending. PR B's dev plan settles it.
+pending. The dev laptop plan settles it.
 
 The plan guard blocks only deletes (`scripts/plan-guard.sh:4`), so this phase passes CI with no
 allowlist change.

@@ -1,12 +1,39 @@
 # App subdomains
 
-Created: 2026-12-14 · Updated: 2026-12-15
+Created: 2026-12-14 · Updated: 2026-12-16
 
 ## Goal
 
 Every Cloudflare app and MCP server answers at `<app>.mccorlabs.com`, with dev copies at
 `dev.<app>.mccorlabs.com`. A new app is one small step. The website stays on AWS under
 this repo's Terraform.
+
+## Progress (2026-12-16)
+
+- [x] Phase 0: every app has a dev copy (OurFamilyWizard's waits for the owner's deploy).
+- [x] Phase 1: all 21 Route 53 records copied into Cloudflare by Terraform (PR #77); the zone was
+      imported once on the owner's OK. The copies were compared through both APIs and match.
+- [x] Phase 2: name servers switched at Namecheap on 2026-12-16; the zone is active (16:46 UTC).
+      Through Google's public DNS every record, the website (200), `www` (301), `dev` (401
+      without the password) and mail records answer correctly; SES DKIM is `SUCCESS`; both ACM
+      certificates are issued and eligible for renewal.
+- [ ] Phase 3:
+  - [x] Custom domains attached through the Cloudflare API for every live and dev Worker except
+        `dev.ourfamilywizard-mcp-server` (no dev Worker yet). Each has an active certificate.
+        A redeploy keeps them (tested on Sleeper dev).
+  - [x] Sleeper (PR #13) and MNdex (PR #25, format fix #26): `MCP_URL`, `DEV_MCP_URL`, MNdex's
+        `SOURCE_USER_AGENT` and docs use the new hosts; live and dev answer 200.
+  - [x] MedicarePRO (PR #3): `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` moved; the access check
+        accepts `dev.<app>`; both Access apps list only the new callbacks.
+  - [ ] Lit & Found: Supabase redirect lists include the new hosts; the repo change is commit
+        `1b6f7ae` on `glowsota` `feat/beta-setup`, waiting for the owner's push. After its
+        deploy is green, switch each Supabase Site URL to the new host.
+  - [ ] Owner: re-add the Claude connectors at the new addresses (MedicarePRO first: its old
+        address no longer signs in).
+  - [ ] OurFamilyWizard: owner deploys dev, then attach `dev.ourfamilywizard-mcp-server`.
+- [ ] Phase 4: remove Route 53, about a week after 2026-12-16.
+- This Mac's DNS is intercepted (queries to any server are answered locally), so every DNS check
+  goes through Google or Cloudflare DNS-over-HTTPS, and HTTP checks use `curl --resolve`.
 
 ## How well this is checked
 
@@ -37,8 +64,9 @@ Namecheap stays the registrar. Only the name servers change.
 - **One owner per record.**
   - Terraform in this repo owns the zone and the website and mail records: apex and `www`, ACM
     validation, SES signing, the mail provider's records, SPF, DMARC, BIMI and CAA.
-  - Each app's deploy owns its own hostname. Cloudflare creates that record and certificate, so
-    Terraform never lists app hostnames.
+  - App hostnames are Worker custom domains, attached once through the Cloudflare API, not by the
+    deploys, so no deploy token needs a zone permission. Cloudflare creates each record and
+    certificate, so Terraform never lists app hostnames.
 - **Every AWS-facing and mail record is DNS-only**, never proxied. A proxied validation record
   makes the ACM certificate fail to renew without warning.
 - **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set. Otherwise a prod Worker gets

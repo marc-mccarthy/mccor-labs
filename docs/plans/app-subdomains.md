@@ -173,8 +173,8 @@ Files:
 - `app.env` and `app.dev.env`: `TF_VAR_CLOUDFLARE_ACCOUNT_ID` and `TF_VAR_CLOUDFLARE_API_TOKEN`,
   pointing at each file's own 1Password item ("McCor Labs" and "McCor Labs Dev"). They must be
   `TF_VAR_` lines, because CI passes only those to the plan.
-- The script that strips secrets before the Next.js build (`scripts/with-env.sh` after
-  dev-environment T5): also strip `TF_VAR_CLOUDFLARE_API_TOKEN`.
+- The script that strips secrets before the Next.js build, `scripts/with-env.sh`, already strips
+  every `TF_VAR_` setting, `TF_VAR_CLOUDFLARE_API_TOKEN` included, so it needs no change.
 - `infra/main.tf`, `infra/variables.tf`: the provider, pinned to `~> 5.30.0`, and two variables
   with the token marked `sensitive`. Version 5.26 had a bug in `cloudflare_dns_record` that 5.30.0
   fixed. A local `cloudflare_zone_id` that both stacks use.

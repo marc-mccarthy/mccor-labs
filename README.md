@@ -89,7 +89,7 @@ r aws sts get-caller-identity
 
 ### 2. Fill in your settings
 
-Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (team details for the email signature script), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ROUTE53_ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it holds only `op://` references, apart from the literal `NEXT_PUBLIC_LAB_LIVE=1`. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
+Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ROUTE53_ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it holds only `op://` references, apart from the literal `NEXT_PUBLIC_LAB_LIVE=1`. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
 
 Two fields need care. `DELEGATION_SET_ID` is the one you fill in after step 3, from the bootstrap output. `DOMAIN_REGISTRAR_IS_ROUTE53` stays `false` until the domain has been transferred to Route 53. `DOMAIN_CONTACT` holds the registrant contact as JSON, or the literal `null` until then, and is never left empty.
 
@@ -245,6 +245,21 @@ The site runs at http://localhost:3000.
 All copy lives in `app/web/src/content/`. Services, team members, process stages
 and navigation are typed, so a missing field is a build error rather than a blank
 space on the page. No copy lives in components.
+
+### Email signatures
+
+`pnpm signature` builds every team member's signature from `TEAM_MEMBERS` in 1Password. It writes these files to `app/web/public/sig/framed/`:
+
+- `<slug>.html`, the signature to paste into a mail client
+- `<slug>-card.png`, the photo
+- the three icon PNGs
+- `card-crest.gif`, the animated crest, which plays once
+
+It needs ImageMagick 7 (`magick`). Each member's photo comes from `app/web/scripts/signature/photos/<photo>.webp`. It is cropped by the matching `<photo>.json` file, which holds `centerX`, `top` and `height` in source pixels.
+
+`pnpm signature:preview` takes screenshots of every member's signature in six mail clients, in light and dark mode, and opens the report in your browser.
+
+The signature images load from mccorlabs.com, so deploy the rebuilt files before you paste a signature. `card-crest.png` is the old still crest. Nothing builds it any more, but it stays published so emails that were already sent still load it.
 
 ### How the site is built
 

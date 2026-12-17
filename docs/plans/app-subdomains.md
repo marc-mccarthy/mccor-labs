@@ -25,9 +25,10 @@ this repo's Terraform.
         `SOURCE_USER_AGENT` and docs use the new hosts; live and dev answer 200.
   - [x] MedicarePRO (PR #3): `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` moved; the access check
         accepts `dev.<app>`; both Access apps list only the new callbacks.
-  - [ ] Lit & Found: Supabase redirect lists include the new hosts; the repo change is commit
-        `1b6f7ae` on `glowsota` `feat/beta-setup`, waiting for the owner's push. After its
-        deploy is green, switch each Supabase Site URL to the new host.
+  - [ ] Lit & Found: the workers.dev addresses are switched off (both return 404) and gone from
+        Turnstile, the dev Access app and both Supabase projects. Each Supabase Site URL and
+        Redirect URL list names only the mccorlabs.com host (plus localhost on dev). Dev deploys
+        with `SITE_ORIGIN`; live gets it when `glowsota` `feat/beta-setup` merges to `main`.
   - [ ] Owner: re-add the Claude connectors at the new addresses (MedicarePRO first: its old
         address no longer signs in).
   - [ ] OurFamilyWizard: owner deploys dev, then attach `dev.ourfamilywizard-mcp-server`.
@@ -446,7 +447,8 @@ Sign-in breaks on a new hostname unless these are done first, in this order:
 
 1. [x] Add the new hostname to its Turnstile widget, because every sign-in needs a Turnstile token
        (`src/lib/signin.ts:27`). Done 2026-12-15: `lit-and-found.mccorlabs.com` on "Lit & Found" and
-       `dev.lit-and-found.mccorlabs.com` on "Lit & Found Dev"; the `workers.dev` names stay.
+       `dev.lit-and-found.mccorlabs.com` on "Lit & Found Dev". The `workers.dev` names were
+       removed on 2026-12-17, when the workers.dev addresses were switched off.
 2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. Keep the
    `workers.dev` entries.
 3. Deploy with the domain.

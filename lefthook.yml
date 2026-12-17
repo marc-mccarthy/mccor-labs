@@ -34,21 +34,15 @@ pre-push:
     format-check:
       run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm format:check
       fail_text: 'Formatting drift. Run: pnpm format'
-    test:
-      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm -F web test:run
-      fail_text: 'Unit/integration tests failing.'
-    build:
-      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm build
-      fail_text: 'Production build failed.'
-    e2e:
-      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm -F web test:e2e:smoke
-      fail_text: 'Smoke tests failing.'
+    api-typecheck:
+      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm -F api exec tsc --noEmit
+      fail_text: 'API type errors. Fix before pushing.'
+    api-lint:
+      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm -F api lint
+      fail_text: 'API lint errors. Fix before pushing.'
     terraform-fmt-check:
       run: PATH=$HOME/.local/share/mise/shims:$PATH terraform fmt -check -recursive infra/
       fail_text: 'Terraform formatting drift. Run: terraform fmt -recursive infra/'
     terraform-validate:
       run: PATH=$HOME/.local/share/mise/shims:$PATH; terraform -chdir=infra validate || exit 1; export TF_DATA_DIR="$(mktemp -d)"; terraform -chdir=infra/bootstrap init -backend=false -input=false >/dev/null && terraform -chdir=infra/bootstrap validate; rc=$?; rm -rf "$TF_DATA_DIR"; exit $rc
       fail_text: 'Terraform validate failed.'
-    tflint:
-      run: PATH=$HOME/.local/share/mise/shims:$PATH; tflint --chdir=infra --init >/dev/null && tflint --chdir=infra && tflint --chdir=infra/bootstrap --config="$PWD/infra/.tflint.hcl"
-      fail_text: 'tflint failed.'

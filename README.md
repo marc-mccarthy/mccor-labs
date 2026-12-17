@@ -230,7 +230,7 @@ test -f .git/hooks/pre-commit && echo "hooks installed"
 - `pnpm -F web dev` refuses to start without the `app.env` settings, so start the site with `pnpm dev` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
 - Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
 - `pnpm dev` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
-- A locked 1Password means the pre-push hook's `build` step fails with an `op` error, not a code error -- check that first before debugging the build.
+- A locked 1Password makes `pnpm build` fail with an `op` error, not a code error -- check that first before debugging the build.
 - `pnpm build:raw` skips `op run` entirely. It is the escape hatch for building against an unconfigured or locked vault; the environment-dependent values come out empty.
 
 The site runs at http://localhost:3000.
@@ -258,14 +258,26 @@ space on the page. No copy lives in components.
 
 `git commit` formats and lints the files in that commit, taking a couple of
 seconds. When a commit touches `.tf` files it also runs `terraform fmt`,
-`terraform validate` and tflint. `git push` runs the full gate: type-check, lint,
-format check, unit tests, a production build, smoke tests and the Terraform
-format check, validate and tflint. CI (`.github/workflows/ci.yml`) runs the same
-site and API checks and the full end-to-end suite on every pull request that
-changes more than docs; a deploy reruns
-the site checks without the end-to-end suite. `.github/workflows/terraform.yml`
-runs the Terraform checks, the script tests and a trivy scan of `infra` on pull
-requests that touch them. To run most of the site checks by hand:
+`terraform validate` and tflint. `git push` runs only the fast checks: site and
+API type-check and lint, format check, and the Terraform format check and
+validate. GitHub runs everything slower, once each:
+
+- A push to any branch except `main` runs the site and API lint, type-check and
+  unit tests, then deploys dev (`.github/workflows/deploy.yml`).
+- A pull request runs the full end-to-end, accessibility and budget suite
+  (`.github/workflows/ci.yml`). It does not rerun the lint, type-check and unit
+  tests, because the branch push already ran them on the same commit and the
+  result shows on the PR. Dependabot PRs are the exception: their branches do
+  not deploy, so their PR runs those checks too.
+- A pull request that touches `infra/`, the deploy scripts or the settings files
+  also runs `.github/workflows/terraform.yml`: Terraform format, validate,
+  tflint, the Terraform tests in every module, the script tests and a trivy
+  scan.
+- A merge to `main` reruns the lint, type-check and unit tests on the merge
+  commit before it deploys prod.
+
+Docs-only changes (`*.md`, `docs/`) run nothing. To run most of the site checks
+by hand:
 
 ```bash
 pnpm verify
@@ -276,7 +288,7 @@ end-to-end tests are separate:
 
 ```bash
 pnpm -F web test:e2e           # full suite
-pnpm -F web test:e2e:smoke     # the @smoke subset, which is what pre-push runs
+pnpm -F web test:e2e:smoke     # the @smoke subset
 ```
 
 Those run **Chromium headless** (the Desktop Chrome device), and only Chromium
@@ -336,7 +348,7 @@ deploy workflow run, first). `publish` then:
   It also refuses if `index.html` or `404.html` is missing, or if `robots.txt`
   doesn't name this site's sitemap.
 - Snapshots the build output before uploading anything, so a concurrent
-  `pnpm build` elsewhere (lefthook's pre-push hook, `pnpm verify`) can't mirror
+  `pnpm build` elsewhere (such as `pnpm verify`) can't mirror
   a half-written tree onto the live site.
 - Uploads `_next/static/` with a one-year immutable cache, `media/` and `fonts/`
   with a one-day cache (plus a week of stale-while-revalidate), then everything

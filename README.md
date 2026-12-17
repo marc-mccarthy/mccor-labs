@@ -2,8 +2,8 @@
 
 All Terraform. The static site costs almost nothing to run. Two stacks:
 
-- **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the Route 53 delegation set, the GitHub Actions Terraform roles (one for `main`, one for every other branch), the budget alert and, once the domain is in Route 53, the registered domain. You apply it by hand from your laptop: once at setup, and again whenever it changes.
-- **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from every branch other than `main` (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
+- **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the Route 53 delegation set, the GitHub Actions Terraform roles (one for `main`, one for `develop`), the budget alert and, once the domain is in Route 53, the registered domain. You apply it by hand from your laptop: once at setup, and again whenever it changes.
+- **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```
 Browser ──> Route 53 ──> CloudFront ──> S3   (website files)
@@ -24,7 +24,7 @@ infra/
   destroy-allowlist.txt          <- resources CI's plan guard lets a plan delete or replace
   backend.tf                     <- S3 state backend for the main stack
   main.tf, dns.tf, iam.tf, alerts.tf, evals.tf, variables.tf, outputs.tf
-  bootstrap/                     <- applied by hand from the laptop: state bucket, delegation set, CI roles (main, and every other branch), budget, registered domain; tests/ for the CI roles
+  bootstrap/                     <- applied by hand from the laptop: state bucket, delegation set, CI roles (main and develop), budget, registered domain; tests/ for the CI roles
   modules/                       <- static_site, certificate, lab_api, mail (mail DNS, SES identity, bounce alarm)
                                     (static_site, certificate, lab_api and mail carry their own tests/)
   tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
@@ -33,7 +33,7 @@ app/
   api/                   <- the Lambda functions behind /api/* and the weekly digest, plus lab evals
 scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm dev/build), their tests, app-env.test.sh (keeps app.env and app.dev.env in step), and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
-.github/workflows/       <- ci.yml (site checks), terraform.yml (infra checks), deploy.yml (main to prod, every other branch to dev), eval.yml (lab evals)
+.github/workflows/       <- ci.yml (site checks), terraform.yml (infra checks), deploy.yml (main to prod, develop to dev), eval.yml (lab evals), branch-flow.yml (only develop merges into main)
 .mise.toml               <- pinned tool versions
 lefthook.yml             <- git hooks (pre-commit, pre-push)
 app.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, plus one literal flag
@@ -121,22 +121,27 @@ One Terraform root runs twice. Each environment has its own branches, settings f
 |                   | prod                         | dev                                    |
 | ----------------- | ---------------------------- | -------------------------------------- |
 | Site              | `mccorlabs.com` and `www`    | `dev.mccorlabs.com`, behind a password |
-| Branch            | `main`                       | any other branch                       |
+| Branch            | `main`                       | `develop`                              |
 | Settings          | `app.env`, item `McCor Labs` | `app.dev.env`, item `McCor Labs Dev`   |
 | State key         | `terraform.tfstate`          | `dev/terraform.tfstate`                |
 | CI Terraform role | `mccorlabs-github-terraform` | `mccorlabs-dev-github-terraform`       |
 
-- A push to any branch except `main` deploys dev; a merge to `main` deploys prod. Deploys queue per environment, so two dev pushes never run at once; GitHub keeps only the newest waiting run. There is one dev copy, so branches replace each other there. A branch whose Terraform would delete what another branch added to dev fails at the plan guard instead; once the other branch merges, update the failed branch from `main` and push it again.
+- Work flows feature branch → `develop` → `main`:
+  1. Cut a feature branch from `develop` and open its PR against `develop`. Pushing a feature branch deploys nothing.
+  2. Merging into `develop` deploys dev.
+  3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
+  4. Fast-forward `develop` to `main` (`git push origin origin/main:develop`), so the two branches hold the same history and the next round starts without conflicts.
+- `.github/workflows/branch-flow.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The prod stack owns the Route 53 zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ROUTE53_ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - Cloudflare holds a copy of every record, alongside Route 53, until the name servers move to it ([plan](docs/plans/app-subdomains.md)). Route 53 still answers the public. The prod stack owns the Cloudflare zone, its CAA records (which also allow `pki.goog` and `ssl.com`) and prod's copies; the dev stack looks the zone up and writes only its own. Every copy is DNS-only, never proxied.
 - Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
 - `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
-- The dev CI Terraform role is account admin and trusts a push to any branch, so anyone who can push a branch can change prod resources. Only the owner pushes to this repo.
+- The dev CI Terraform role is account admin and trusts only `develop`, so anyone who can push to `develop` can change prod resources. Only the owner pushes to this repo.
 - Known trade-offs: dev's spend brake, like prod's, watches account-wide spend; the dev password sits in the CloudFront function code and the Terraform state (rotate the 1Password field and redeploy if it leaks); the viewer function's code is a sensitive value, so plan output hides it (read it with `terraform show -json`); and prod's live check reads its empty `BASIC_AUTH_*` fields through 1Password, so a 1Password outage can fail a finished prod deploy.
 
 ## Deploying
 
-A push to any branch (except Dependabot's) runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and the workflow:
+A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
 1. lints, type-checks and unit-tests the site, then builds it;
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
@@ -190,7 +195,7 @@ The bootstrap stack in `infra/bootstrap` is permanent: its state bucket and dele
 
 The site in `app/web` is already the real frontend: a Next.js static export,
 built and uploaded by the deploy workflow on every merge to `main` (prod) and
-every push to another branch (dev), or by `./infra/deploy.sh publish` from your laptop (see
+`develop` (dev), or by `./infra/deploy.sh publish` from your laptop (see
 "Building and deploying" below). `app/api` holds the Lambda functions: the
 contact form, the lab and feedback behind `/api/*`, and a weekly digest that runs
 on a schedule. Visitors never log in; only dev sits behind a password.
@@ -262,21 +267,19 @@ seconds. When a commit touches `.tf` files it also runs `terraform fmt`,
 API type-check and lint, format check, and the Terraform format check and
 validate. GitHub runs everything slower, once each:
 
-- A push to any branch except `main` runs the site and API lint, type-check and
-  unit tests, then deploys dev (`.github/workflows/deploy.yml`).
-- A pull request runs the full end-to-end, accessibility and budget suite
-  (`.github/workflows/ci.yml`). It does not rerun the lint, type-check and unit
-  tests, because the branch push already ran them on the same commit and the
-  result shows on the PR. Dependabot PRs are the exception: their branches do
-  not deploy, so their PR runs those checks too.
+- A pushed feature branch runs nothing on GitHub until it has a PR.
+- A pull request runs the site and API lint, type-check and unit tests, and the
+  full end-to-end, accessibility and budget suite (`.github/workflows/ci.yml`).
+  A pull request into `main` also runs `.github/workflows/branch-flow.yml`,
+  which fails unless the branch is `develop`.
 - A pull request that touches `infra/`, the deploy scripts or the settings files
   also runs `.github/workflows/terraform.yml`: Terraform format, validate,
   tflint, the Terraform tests in every module, the script tests and a trivy
   scan.
-- A merge to `main` reruns the lint, type-check and unit tests on the merge
-  commit before it deploys prod.
+- A merge to `develop` or `main` reruns the lint, type-check and unit tests on
+  the merge commit before it deploys dev or prod.
 
-Docs-only changes (`*.md`, `docs/`) run nothing. To run most of the site checks
+Docs-only changes (`*.md`, `docs/`) run only the branch-flow check. To run most of the site checks
 by hand:
 
 ```bash
@@ -322,7 +325,7 @@ pnpm build
 ```
 
 That writes `app/web/out/` for local checks. A merge to `main` goes live through
-the deploy workflow, and a push to any other branch updates dev. To publish from your laptop instead:
+the deploy workflow, and a merge to `develop` updates dev. To publish from your laptop instead:
 
 ```bash
 ./infra/deploy.sh publish

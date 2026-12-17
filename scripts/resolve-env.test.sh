@@ -28,20 +28,17 @@ env_file=app.env
 state_key=terraform.tfstate
 tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-github-terraform" main
 
-check "a feature branch deploys dev" "env=dev
-branch=feat/x
+check "develop deploys dev" "env=dev
+branch=develop
 env_file=app.dev.env
 state_key=dev/terraform.tfstate
-tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-dev-github-terraform" feat/x
-
-check "a branch named like main deploys dev" "env=dev
-branch=main-x
-env_file=app.dev.env
-state_key=dev/terraform.tfstate
-tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-dev-github-terraform" main-x
+tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-dev-github-terraform" develop
 
 check "matching dispatch env on main" "$(bash "$resolve" main)" main prod
-check "matching dispatch env on a feature branch" "$(bash "$resolve" feat/x)" feat/x dev
+check "matching dispatch env on develop" "$(bash "$resolve" develop)" develop dev
+refuses "a feature branch does not deploy" feat/x
+refuses "a branch named like main does not deploy" main-x
+refuses "a branch named like develop does not deploy" develop-x
 refuses "dispatch env that does not match main" main dev
-refuses "dispatch env that does not match a feature branch" feat/x prod
+refuses "dispatch env that does not match develop" develop prod
 refuses "no branch"

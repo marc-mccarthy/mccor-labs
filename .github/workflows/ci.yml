@@ -29,7 +29,6 @@ env:
 jobs:
   quality:
     name: Lint, types, unit tests
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'dependabot/')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

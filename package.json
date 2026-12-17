@@ -12,10 +12,12 @@
   "scripts": {
     "recon": "node scripts/recon-reference-sites.mjs",
     "capture": "node scripts/capture-ui-references.mjs",
-    "//dev": "op authorization is per-process and TTY-bound (a prompt per invocation), so only dev/build are wrapped rather than every script; APP_ENV=dev picks app.dev.env; build:raw is the unwrapped escape hatch for a build against an unconfigured/locked vault.",
+    "//dev": "op authorization is per-process and TTY-bound (a prompt per invocation), so only dev, build and the signature commands are wrapped rather than every script; APP_ENV=dev picks app.dev.env; build:raw is the unwrapped escape hatch for a build against an unconfigured/locked vault.",
     "dev": "bash scripts/with-env.sh pnpm -F web dev",
     "build": "bash scripts/with-env.sh pnpm -F web build",
     "build:raw": "pnpm -F web build",
+    "signature": "bash scripts/with-env.sh pnpm -F web signature",
+    "signature:preview": "bash scripts/with-env.sh pnpm -F web signature:preview",
     "test": "pnpm -F web test",
     "verify": "pnpm -F web exec tsc --noEmit && pnpm -F web lint && pnpm format:check && pnpm -F web test:run && pnpm build",
     "format": "prettier --write .",

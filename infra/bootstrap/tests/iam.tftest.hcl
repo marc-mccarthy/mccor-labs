@@ -45,9 +45,9 @@ run "ci_roles_per_branch" {
   assert {
     condition = anytrue([
       for c in data.aws_iam_policy_document.github_assume["dev"].statement[0].condition :
-      c.test == "StringLike" && c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:owner@1/repo@2:ref:refs/heads/*"])
+      c.test == "StringEquals" && c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:owner@1/repo@2:ref:refs/heads/develop"])
     ])
-    error_message = "The dev role must trust pushes to any branch, as a StringLike on refs/heads/*."
+    error_message = "The dev role must trust only refs/heads/develop."
   }
 
   assert {

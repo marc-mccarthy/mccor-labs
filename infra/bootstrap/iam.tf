@@ -2,7 +2,7 @@ data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
 data "aws_iam_policy_document" "github_assume" {
-  for_each = { main = { test = "StringEquals", ref = "refs/heads/main" }, dev = { test = "StringLike", ref = "refs/heads/*" } }
+  for_each = { main = "refs/heads/main", dev = "refs/heads/develop" }
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
@@ -15,9 +15,9 @@ data "aws_iam_policy_document" "github_assume" {
       values   = ["sts.amazonaws.com"]
     }
     condition {
-      test     = each.value.test
+      test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["${var.GITHUB_SUBJECT_PREFIX}:ref:${each.value.ref}"]
+      values   = ["${var.GITHUB_SUBJECT_PREFIX}:ref:${each.value}"]
     }
   }
 }

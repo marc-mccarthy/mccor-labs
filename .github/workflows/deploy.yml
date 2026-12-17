@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: ['**', '!dependabot/**']
+    branches: [main, develop]
     paths-ignore:
       - '**.md'
       - 'docs/**'

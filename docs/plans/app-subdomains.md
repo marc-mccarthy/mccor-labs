@@ -25,10 +25,10 @@ this repo's Terraform.
         `SOURCE_USER_AGENT` and docs use the new hosts; live and dev answer 200.
   - [x] MedicarePRO (PR #3): `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` moved; the access check
         accepts `dev.<app>`; both Access apps list only the new callbacks.
-  - [ ] Lit & Found: the workers.dev addresses are switched off (both return 404) and gone from
-        Turnstile, the dev Access app and both Supabase projects. Each Supabase Site URL and
-        Redirect URL list names only the mccorlabs.com host (plus localhost on dev). Dev deploys
-        with `SITE_ORIGIN`; live gets it when `glowsota` `feat/beta-setup` merges to `main`.
+  - [x] Lit & Found (`glowsota` PR #18): live and dev run only on mccorlabs.com. Both Workers
+        deploy with `SITE_ORIGIN` at their new host; the workers.dev addresses return 404 and are
+        gone from Turnstile, the dev Access app and both Supabase projects, whose Site URL and
+        Redirect URLs name only the new host (plus localhost on dev).
   - [ ] Owner: re-add the Claude connectors at the new addresses (MedicarePRO first: its old
         address no longer signs in).
   - [ ] OurFamilyWizard: owner deploys dev, then attach `dev.ourfamilywizard-mcp-server`.
@@ -89,9 +89,10 @@ Namecheap stays the registrar. Only the name servers change.
 
 ## Phase 0: dev copies (now, on workers.dev)
 
-Owner decisions (2026-12-15): every app gets a dev copy; a push to any branch except `main`
-deploys dev and `main` deploys live, for every app, MCP server and this site; branches share the
-one dev copy; a dev copy has the same sign-in as its live copy and no extra gate, so
+Owner decisions (2026-12-15): every app gets a dev copy; in each Cloudflare app a push to any
+branch except `main` deploys dev and `main` deploys live; branches share the one dev copy. This
+site alone moved on 2026-12-17 to feature → `develop` → `main`, where only `develop` deploys dev
+([README](../../README.md#environments)). A dev copy has the same sign-in as its live copy and no extra gate, so
 Claude connectors work on dev; MedicarePRO means Marc's deployment only; OurFamilyWizard and
 MedicarePRO get dev copies too. Dev copies need no DNS, so this phase runs before Phase 1.
 
@@ -514,9 +515,10 @@ lookup from the code. It is not enough to delete the records: the dev stack's
 gone, and `aws_route53_record.site` and the certificate module's validation records read
 `local.zone_id`.
 
-The branch push applies the dev stack first, then the merge to `main` applies prod. That order is
-required: dev's apply removes dev's records from the Route 53 zone, and Route 53 refuses to delete
-a zone that still holds them. Merge only after the branch's dev deploy has passed.
+The merge into `develop` applies the dev stack first, then `develop` → `main` applies prod. That
+order is required: dev's apply removes dev's records from the Route 53 zone, and Route 53 refuses
+to delete a zone that still holds them. Promote to `main` only after the `develop` deploy has
+passed.
 
 Remove from the code:
 
@@ -530,7 +532,7 @@ Remove from the code:
 - The `zone_id` inputs of the certificate and mail modules, the `name_servers` output
   (`infra/outputs.tf:23`) and the root `DELEGATION_SET_ID` variable.
 
-List each destroyed address in `infra/destroy-allowlist.txt`: dev's for the branch apply, prod's
+List each destroyed address in `infra/destroy-allowlist.txt`: dev's for the `develop` apply, prod's
 (including `aws_route53_zone.this[0]`) for the `main` apply.
 
 Also in this phase:

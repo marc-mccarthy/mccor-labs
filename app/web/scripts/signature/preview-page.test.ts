@@ -49,27 +49,38 @@ describe('framePage', () => {
   })
 })
 
+describe('shotName', () => {
+  it('names each shot by person, client and scheme', () => {
+    const client = CLIENTS[0]
+    if (!client) throw new Error('no clients')
+    expect(shotName('nateb', client, 'dark')).toBe(`nateb-${client.slug}-dark.png`)
+  })
+})
+
 describe('reportPage', () => {
-  it('escapes the title', () => {
-    const page = reportPage('<b>A & B</b>', CLIENTS, {
-      page: '#f5f5f7',
-      ink: '#08080a',
-      muted: '#6b6b7b',
-    })
-    expect(page).toContain('<title>&lt;b&gt;A &amp; B&lt;/b&gt;</title>')
-    expect(page).not.toContain('<b>A & B</b>')
+  const palette = { page: '#f5f5f7', ink: '#08080a', muted: '#6b6b7b' }
+  const people = [
+    { slug: 'marcm', name: 'Marc McCarthy' },
+    { slug: 'nateb', name: 'Nate <Best>' },
+  ]
+  const page = reportPage(people, palette)
+
+  it('gives every person a section in list order', () => {
+    expect(page.indexOf('Marc McCarthy</h2>')).toBeGreaterThan(-1)
+    expect(page.indexOf('Marc McCarthy</h2>')).toBeLessThan(
+      page.indexOf('Nate &lt;Best&gt;</h2>'),
+    )
   })
 
-  it('lists every client with a light and a dark shot', () => {
-    const page = reportPage('Test', CLIENTS, {
-      page: '#f5f5f7',
-      ink: '#08080a',
-      muted: '#6b6b7b',
-    })
-    for (const client of CLIENTS) {
-      expect(page).toContain(client.name)
-      expect(page).toContain(`src="${shotName(client, 'light')}"`)
-      expect(page).toContain(`src="${shotName(client, 'dark')}"`)
-    }
+  it('escapes person names', () => {
+    expect(page).not.toContain('<Best>')
+  })
+
+  it('shows every client in light and dark for every person', () => {
+    for (const person of people)
+      for (const client of CLIENTS) {
+        expect(page).toContain(`src="${shotName(person.slug, client, 'light')}"`)
+        expect(page).toContain(`src="${shotName(person.slug, client, 'dark')}"`)
+      }
   })
 })

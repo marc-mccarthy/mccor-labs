@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dropSpecks, hexToRgb, silhouette } from './crest-art'
+import { crestCenters, crestSpan, dropSpecks, hexToRgb, stripLoop } from './crest-art'
 
 function image(width: number, height: number, opaque: [number, number][]): Uint8Array {
   const rgba = new Uint8Array(width * height * 4)
@@ -44,11 +44,38 @@ describe('dropSpecks', () => {
   })
 })
 
-describe('silhouette', () => {
-  it('fills the shape with one colour at a fraction of its alpha', () => {
-    const out = silhouette(image(2, 1, [[0, 0]]), '#08080a', 0.2)
-    expect([...out.slice(0, 4)]).toEqual([8, 8, 10, 51])
-    expect(out[7]).toBe(0)
+describe('crest shine path', () => {
+  const size = { width: 312, height: 300 }
+
+  it('spans the crest width plus its slanted height', () => {
+    expect(crestSpan(size)).toBe(432)
+  })
+
+  it('sweeps 23 evenly spaced frames from before the crest to past it', () => {
+    const centers = crestCenters(size)
+    expect(centers).toHaveLength(23)
+    expect(centers[0]).toBeLessThan(0)
+    expect(centers.at(-1)).toBeGreaterThan(crestSpan(size))
+    const steps = centers.slice(1).map((c, i) => c - (centers[i] ?? 0))
+    for (const step of steps) expect(step).toBeCloseTo(steps[0] ?? 0, 9)
+  })
+})
+
+describe('stripLoop', () => {
+  const loop = Buffer.concat([
+    Buffer.from([0x21, 0xff, 0x0b]),
+    Buffer.from('NETSCAPE2.0', 'ascii'),
+    Buffer.from([0x03, 0x01, 0x00, 0x00, 0x00]),
+  ])
+
+  it('removes the loop block so the GIF plays once', () => {
+    const gif = Buffer.concat([Buffer.from('GIF89a'), loop, Buffer.from(';')])
+    expect(stripLoop(gif)).toEqual(Buffer.from('GIF89a;'))
+  })
+
+  it('returns a GIF without a loop block unchanged', () => {
+    const gif = Buffer.from('GIF89a;')
+    expect(stripLoop(gif)).toBe(gif)
   })
 })
 

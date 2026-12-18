@@ -49,8 +49,10 @@ permission on every deploy token).
         apply, prod's (including `aws_route53_zone.this[0]`) for the `main` apply. The merge into
         `develop` applies dev first, then `develop` → `main` applies prod; that order is required,
         because Route 53 refuses to delete a zone that still holds dev's records.
-  - [ ] ST3. Update `infra/tests/*.tftest.hcl` and the README: "One-time setup" step 4, the
-        Route 53 lines in "Environments", and "Deleting".
+  - [ ] ST3. Update `infra/tests/*.tftest.hcl` and every README line that still names Route 53:
+        the `infra/bootstrap` description (delegation set), the Cost table and its fixed-cost
+        note, the Mail note that Route 53 keeps every apex TXT value in one set, "One-time setup"
+        step 4, the Route 53 lines in "Environments", "Deleting", and "What Terraform doesn't do".
   - [ ] ST4. Add a CloudWatch alarm on the ACM `DaysToExpiry` metric to the existing alerts
         topic. Nothing warns on a failed renewal today.
   - [ ] ST5. Checks: the site returns 200; `aws route53 list-hosted-zones` no longer lists

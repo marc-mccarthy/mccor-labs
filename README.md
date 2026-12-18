@@ -6,7 +6,7 @@ All Terraform. The static site costs almost nothing to run. Two stacks:
 - **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```
-Browser ──> Route 53 ──> CloudFront ──> S3   (website files)
+Browser ──> Cloudflare DNS ──> CloudFront ──> S3   (website files)
 ```
 
 ## Where this goes
@@ -155,14 +155,15 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 | Lit & Found                | `lit-and-found.mccorlabs.com`              | `dev.lit-and-found.mccorlabs.com`              | Lit & Found Cloudflare API Token                |
 
 - **How the addresses are attached.** Each address is a Worker custom domain, attached once through the Cloudflare API (`PUT /accounts/<id>/workers/domains` with the hostname, the Worker and the zone). Cloudflare creates the DNS record and the certificate, so Terraform never lists app hostnames. No deploy script sets `routes` or `--domain`, and no deploy token has a zone permission. A redeploy keeps the domain. To check one: `GET /accounts/<id>/workers/domains` lists it against the right Worker, and its certificate pack is `active`.
-- **Tokens.** Each app deploys with its own token, holding only the permissions its deploy needs. A copy of each sits under the same name in the 1Password vault `Secrets`. Terraform uses `McCor Labs Cloudflare Terraform Token` (zone `mccorlabs.com` only: Zone Edit and DNS Edit). New tokens are made with the 1Password item `Cloudflare Create API Tokens Token`.
+- **Tokens.** Each app deploys with its own token, holding only the permissions its deploy needs. A copy of each sits under the same name in the 1Password vault `Secrets`. Terraform uses `McCor Labs Cloudflare Terraform Token` (zone `mccorlabs.com` only: Zone Edit and DNS Edit). New tokens are made with the 1Password item `Cloudflare Create API Tokens Token`; the Cloudflare connection Claude uses manages Workers, DNS, Access and Turnstile but cannot read or create tokens.
 - **What each app needed besides the domain:**
   - Sleeper and MNdex: `MCP_URL` in both 1Password items and the `MCP_URL` and `DEV_MCP_URL` repo variables; MNdex also its `SOURCE_USER_AGENT`.
   - MedicarePRO (Marc's deployment only): `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` in both items, the new callback on each Access app, and a hostname check that accepts `dev.<app>` for a Worker named `<app>-dev`.
   - Lit & Found: the new hosts on both Turnstile widgets and the dev Access app, `SITE_ORIGIN`, and each Supabase project's Site URL and Redirect URLs.
   - OurFamilyWizard: its `MCP_URL` fields. Its repo forbids agents from calling it, so it is checked through the Cloudflare API only.
 - **Old addresses.** Sleeper, MNdex, MedicarePRO and OurFamilyWizard still answer at their `workers.dev` addresses; MedicarePRO's old address no longer signs in, because its sign-in names only the new host. Lit & Found's `workers.dev` addresses are switched off.
-- **Undo.** Detach the domain through the same API; that part needs no redeploy. Then restore what the app needed: for Sleeper and MNdex the `MCP_URL`, `DEV_MCP_URL` and `SOURCE_USER_AGENT` values; for MedicarePRO `MCP_RESOURCE`, `ACCESS_REDIRECT_URL` and the Access callbacks, then redeploy; for Lit & Found turn `workers_dev` back on and re-add the old Turnstile, Access and Supabase entries, then redeploy.
+- **Undo.** Detach the domain through the same API; that part needs no redeploy. Then restore what the app needed: for Sleeper and MNdex the `MCP_URL`, `DEV_MCP_URL` and `SOURCE_USER_AGENT` values; for OurFamilyWizard its `MCP_URL` fields; for MedicarePRO `MCP_RESOURCE`, `ACCESS_REDIRECT_URL` and the Access callbacks, then redeploy; for Lit & Found turn `workers_dev` back on and re-add the old Turnstile, Access and Supabase entries, then redeploy.
+- **When an address changes,** update: the Claude connectors (re-add, sign in again), sign-in redirects (Access apps, Supabase), Turnstile hostnames, `MCP_URL` in 1Password and the `MCP_URL` / `DEV_MCP_URL` repo variables, each repo's `server.json`, CI live checks, and the app's README and CLAUDE.md.
 - **Adding an app.** Give it its own token and a copy in `Secrets`, deploy its live and `-dev` Workers, then attach both addresses through the API. Nothing changes in this repo.
 
 ## Deploying

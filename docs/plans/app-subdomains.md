@@ -1,6 +1,6 @@
 # App subdomains
 
-Created: 2026-12-14 · Updated: 2026-12-16
+Created: 2026-12-14 · Updated: 2026-12-18
 
 ## Goal
 
@@ -8,7 +8,7 @@ Every Cloudflare app and MCP server answers at `<app>.mccorlabs.com`, with dev c
 `dev.<app>.mccorlabs.com`. A new app is one small step. The website stays on AWS under
 this repo's Terraform.
 
-## Progress (2026-12-16)
+## Progress (2026-12-18)
 
 - [x] Phase 0: every app has a dev copy (OurFamilyWizard's waits for the owner's deploy).
 - [x] Phase 1: all 21 Route 53 records copied into Cloudflare by Terraform (PR #77); the zone was
@@ -450,8 +450,8 @@ Sign-in breaks on a new hostname unless these are done first, in this order:
        (`src/lib/signin.ts:27`). Done 2026-12-15: `lit-and-found.mccorlabs.com` on "Lit & Found" and
        `dev.lit-and-found.mccorlabs.com` on "Lit & Found Dev". The `workers.dev` names were
        removed on 2026-12-17, when the workers.dev addresses were switched off.
-2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. Keep the
-   `workers.dev` entries.
+2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. The
+   `workers.dev` entries were removed on 2026-12-17, with the workers.dev addresses.
 3. Deploy with the domain.
 4. Switch the Supabase Site URL to the new hostname. It holds one value.
 
@@ -503,9 +503,13 @@ application's redirect address. The old and new addresses cannot work side by si
 
 `GET /accounts/<id>/workers/domains` lists the hostname against the right Worker.
 
-### 3.5 Undo for every app except MedicarePRO
+### 3.5 Undo
 
-Empty `ROOT_DOMAIN` and redeploy. The `workers.dev` address never stopped working.
+The hostnames are custom domains attached through the Cloudflare API, so an undo detaches the
+domain through the same API; no redeploy is needed. Sleeper, MNdex and OurFamilyWizard keep
+answering at their `workers.dev` addresses. MedicarePRO and Lit & Found do not: MedicarePRO's
+`MCP_RESOURCE` and Access callbacks name only the new hosts, and Lit & Found's `workers.dev`
+addresses are switched off. Undoing either one means restoring those settings first.
 
 ## Phase 4: remove Route 53
 

@@ -6,7 +6,7 @@ All Terraform. The static site costs almost nothing to run. Two stacks:
 - **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```
-Browser ──> Route 53 ──> CloudFront ──> S3   (website files)
+Browser ──> Cloudflare DNS ──> CloudFront ──> S3   (website files)
 ```
 
 ## Where this goes
@@ -114,6 +114,9 @@ dig +short NS example.com
 
 When it lists the `awsdns` name servers, continue. (Windows: `nslookup -type=ns example.com`.)
 
+`mccorlabs.com` itself no longer uses this step: since 2026-12-16 its name servers are Cloudflare's
+`armando.ns.cloudflare.com` and `bethany.ns.cloudflare.com` (see [Environments](#environments)).
+
 ## Environments
 
 One Terraform root runs twice. Each environment has its own branches, settings file, 1Password item and Terraform state key:
@@ -133,11 +136,35 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   4. Fast-forward `develop` to `main` (`git push origin origin/main:develop`), so the two branches hold the same history and the next round starts without conflicts.
 - `.github/workflows/branch-flow.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The prod stack owns the Route 53 zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ROUTE53_ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
-- Cloudflare holds a copy of every record, alongside Route 53, until the name servers move to it ([plan](docs/plans/app-subdomains.md)). Route 53 still answers the public. The prod stack owns the Cloudflare zone, its CAA records (which also allow `pki.goog` and `ssl.com`) and prod's copies; the dev stack looks the zone up and writes only its own. Every copy is DNS-only, never proxied.
+- Cloudflare answers the public for `mccorlabs.com`: the name servers moved to it on 2026-12-16. Route 53 still holds a copy of every record this repo's Terraform manages until it is removed ([plan](docs/plans/app-subdomains.md)). The prod stack owns the Cloudflare zone, its CAA records (which also allow `pki.goog` and `ssl.com`) and prod's records; the dev stack looks the zone up and writes only its own. Every website and mail record is DNS-only, never proxied.
 - Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
 - `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
 - The dev CI Terraform role is account admin and trusts only `develop`, so anyone who can push to `develop` can change prod resources. Only the owner pushes to this repo.
 - Known trade-offs: dev's spend brake, like prod's, watches account-wide spend; the dev password sits in the CloudFront function code and the Terraform state (rotate the 1Password field and redeploy if it leaks); the viewer function's code is a sensitive value, so plan output hides it (read it with `terraform show -json`); and prod's live check reads its empty `BASIC_AUTH_*` fields through 1Password, so a 1Password outage can fail a finished prod deploy.
+
+## Cloudflare apps on mccorlabs.com
+
+Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<app>-dev`. The live one answers at `<app>.mccorlabs.com` and the dev one at `dev.<app>.mccorlabs.com`. No app may use a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
+
+| App                        | Live                                       | Dev                                            | Cloudflare token                                |
+| -------------------------- | ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------- |
+| Sleeper MCP server         | `sleeper-mcp-server.mccorlabs.com`         | `dev.sleeper-mcp-server.mccorlabs.com`         | Sleeper MCP Server Cloudflare API Token         |
+| MNdex MCP server           | `mndex-mcp-server.mccorlabs.com`           | `dev.mndex-mcp-server.mccorlabs.com`           | MNdex MCP Server Cloudflare API Token           |
+| MedicarePRO MCP server     | `medicarepro-crm-mcp-server.mccorlabs.com` | `dev.medicarepro-crm-mcp-server.mccorlabs.com` | MedicarePRO CRM MCP Server Cloudflare API Token |
+| OurFamilyWizard MCP server | `ourfamilywizard-mcp-server.mccorlabs.com` | `dev.ourfamilywizard-mcp-server.mccorlabs.com` | OurFamilyWizard MCP Server Cloudflare API Token |
+| Lit & Found                | `lit-and-found.mccorlabs.com`              | `dev.lit-and-found.mccorlabs.com`              | Lit & Found Cloudflare API Token                |
+
+- **How the addresses are attached.** Each address is a Worker custom domain, attached once through the Cloudflare API (`PUT /accounts/<id>/workers/domains` with the hostname, the Worker and the zone). Cloudflare creates the DNS record and the certificate, so Terraform never lists app hostnames. No deploy script sets `routes` or `--domain`, and no deploy token has a zone permission. A redeploy keeps the domain. To check one: `GET /accounts/<id>/workers/domains` lists it against the right Worker, and its certificate pack is `active`.
+- **Tokens.** Each app deploys with its own token, holding only the permissions its deploy needs. A copy of each sits under the same name in the 1Password vault `Secrets`. Terraform uses `McCor Labs Cloudflare Terraform Token` (zone `mccorlabs.com` only: Zone Edit and DNS Edit). New tokens are made with the 1Password item `Cloudflare Create API Tokens Token`; the Cloudflare connection Claude uses manages Workers, DNS, Access and Turnstile but cannot read or create tokens.
+- **What each app needed besides the domain:**
+  - Sleeper and MNdex: `MCP_URL` in both 1Password items and the `MCP_URL` and `DEV_MCP_URL` repo variables; MNdex also its `SOURCE_USER_AGENT`.
+  - MedicarePRO (Marc's deployment only): `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` in both items, the new callback on each Access app, and a hostname check that accepts `dev.<app>` for a Worker named `<app>-dev`.
+  - Lit & Found: the new hosts on both Turnstile widgets and the dev Access app, `SITE_ORIGIN`, and each Supabase project's Site URL and Redirect URLs.
+  - OurFamilyWizard: its `MCP_URL` fields. Its repo forbids agents from calling it, so it is checked through the Cloudflare API only.
+- **Old addresses.** Sleeper, MNdex, MedicarePRO and OurFamilyWizard still answer at their `workers.dev` addresses; MedicarePRO's old address no longer signs in, because its sign-in names only the new host. Lit & Found's `workers.dev` addresses are switched off.
+- **Undo.** Detach the domain through the same API; that part needs no redeploy. Then restore what the app needed: for Sleeper and MNdex the `MCP_URL` and `DEV_MCP_URL` values, plus MNdex's `SOURCE_USER_AGENT` and a redeploy; for OurFamilyWizard its `MCP_URL` fields; for MedicarePRO `MCP_RESOURCE`, `ACCESS_REDIRECT_URL` and the Access callbacks, then redeploy; for Lit & Found turn `workers_dev` back on, re-add the old Turnstile, Access and Supabase entries and restore `SITE_ORIGIN`, then redeploy.
+- **When an address changes,** update: the Claude connectors (re-add, sign in again), sign-in redirects (Access apps, Supabase), Turnstile hostnames, `MCP_URL` in 1Password and the `MCP_URL` / `DEV_MCP_URL` repo variables, each repo's `server.json`, CI live checks, and the app's README and CLAUDE.md.
+- **Adding an app.** Give it its own token and a copy in `Secrets`, deploy its live and `-dev` Workers, then attach both addresses through the API. Nothing changes in this repo.
 
 ## Deploying
 

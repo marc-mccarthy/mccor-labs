@@ -53,6 +53,8 @@ permission on every deploy token).
         the `infra/bootstrap` description (delegation set), the Cost table and its fixed-cost
         note, the Mail note that Route 53 keeps every apex TXT value in one set, "One-time setup"
         step 4, the Route 53 lines in "Environments", "Deleting", and "What Terraform doesn't do".
+        Also every use of `DELEGATION_SET_ID`: `app.env`, `app.dev.env`, `infra/deploy.sh`,
+        `infra/variables.tf` and the README's setup steps 2 and 3 and "Environments".
   - [ ] ST4. Add a CloudWatch alarm on the ACM `DaysToExpiry` metric to the existing alerts
         topic. Nothing warns on a failed renewal today.
   - [ ] ST5. Checks: the site returns 200; `aws route53 list-hosted-zones` no longer lists

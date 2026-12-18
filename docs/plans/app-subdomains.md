@@ -70,22 +70,18 @@ Namecheap stays the registrar. Only the name servers change.
     certificate, so Terraform never lists app hostnames.
 - **Every AWS-facing and mail record is DNS-only**, never proxied. A proxied validation record
   makes the ACM certificate fail to renew without warning.
-- **Hostname rule for every app:** use `CUSTOM_DOMAIN` if set. Otherwise a prod Worker gets
-  `<WORKER_NAME>.<ROOT_DOMAIN>`, and a dev Worker (name ends in `-dev`) gets
-  `dev.<name without -dev>.<ROOT_DOMAIN>`, so `lit-and-found-dev` answers at
-  `dev.lit-and-found.mccorlabs.com`. Worker names do not change. The two-level dev name needs no
-  extra plan: a Worker custom domain gets its own certificate, which covers multi-level subdomains
+- **Hostname rule for every app:** a prod Worker answers at `<WORKER_NAME>.mccorlabs.com`, and a
+  dev Worker (name ends in `-dev`) at `dev.<name without -dev>.mccorlabs.com`, so
+  `lit-and-found-dev` answers at `dev.lit-and-found.mccorlabs.com`. Worker names do not change.
+  The two-level dev name needs no extra plan: a Worker custom domain gets its own certificate,
+  which covers multi-level subdomains
   (https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates).
   No Worker may take a name this repo already uses: `dev`, `www`, or a label in `MAIL_CNAMES`.
-- **Every app and MCP server has a dev copy, now or later**, following the same pattern as this
-  site's `dev.mccorlabs.com`. A dev copy is a separate Worker named `<app>-dev`, with its own
-  1Password item, so the rule above gives it `dev.<app>.mccorlabs.com` with no extra setting. If
-  that dev item sets `CUSTOM_DOMAIN`, it must be the `dev.` name. Today only `lit-and-found-dev`
-  exists; the other four get their dev hostname when their dev Worker is first deployed (Phase 0).
-- **`ROOT_DOMAIN` lives in each app's own 1Password item**, value `mccorlabs.com`. A shared vault
-  is the wrong shape: a 1Password service account's vault access cannot be changed after it is
-  created.
-- **`workers_dev` stays on during the move**, so the old addresses keep working.
+- **Every app and MCP server has a dev copy**, a separate Worker named `<app>-dev` with its own
+  1Password item, following the same pattern as this site's `dev.mccorlabs.com`.
+- **`workers_dev` stays on** for Sleeper, MNdex, MedicarePRO and OurFamilyWizard, so their old
+  addresses still answer. Lit & Found's were switched off on 2026-12-17, on the owner's
+  instruction.
 
 ## Phase 0: dev copies (now, on workers.dev)
 
@@ -99,8 +95,7 @@ MedicarePRO get dev copies too. Dev copies need no DNS, so this phase runs befor
 The same shape in every repo:
 
 - A 1Password item `<prod item> Dev` in the app's vault: prod fields copied without printing them,
-  then `WORKER_NAME=<app>-dev`, `MCP_URL` at the dev `workers.dev` address, dev storage IDs, and
-  `ROOT_DOMAIN=mccorlabs.com`.
+  then `WORKER_NAME=<app>-dev`, `MCP_URL` at the dev address, and dev storage IDs.
 - `app.dev.env` with the same keys in the same order as `app.env`, pointing at the dev item.
 - A `worker:deploy:dev` script beside `worker:deploy`.
 - Its own storage: every D1, KV and Durable Object is separate from live.
@@ -386,130 +381,41 @@ zone, so a resolver still using Route 53 would not find them.
 **This phase is the point of no return for the name servers.** Once connectors are re-added on the
 new hostnames, going back to Route 53 breaks them.
 
-### 3.1 The rule
+### 3.1 How the hostnames are attached
 
-```js
-const root = env.ROOT_DOMAIN?.trim()
-const label = workerName.endsWith('-dev') ? `dev.${workerName.slice(0, -4)}` : workerName
-const host = env.CUSTOM_DOMAIN?.trim() || (root ? `${label}.${root}` : '')
-if (host) config.routes = [{ pattern: host, custom_domain: true }]
-```
+Each Worker's hostname is a custom domain attached once through the Cloudflare API
+(`PUT /accounts/<id>/workers/domains` with the hostname, the Worker and the zone). Cloudflare
+creates the DNS record and the certificate. No deploy script sets `routes` or `--domain`, and no
+deploy token has a zone permission. A redeploy keeps the domain (tested on Sleeper dev).
 
-Scripts that call `wrangler deploy` directly pass `--domain <host>` in place of `routes`.
+### 3.2 What each app needed besides the domain
 
-### 3.2 Tokens and fields
+- Sleeper and MNdex: `MCP_URL` in both 1Password items, the `MCP_URL` and `DEV_MCP_URL` repo
+  variables and the docs; MNdex also its `SOURCE_USER_AGENT`.
+- MedicarePRO (Marc's deployment): `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` in both items, the new
+  callback on each Access app, and `scripts/check-access-config.mjs` accepting `dev.<app>` for a
+  Worker named `<app>-dev`. Its old address still answers but no longer signs in.
+- Lit & Found: the new hosts on both Turnstile widgets and the dev Access app, `SITE_ORIGIN` from
+  `EXPO_PUBLIC_ROOT_DOMAIN`, and each Supabase project's Site URL and Redirect URLs.
+- OurFamilyWizard: nothing beyond the domain. The owner deploys its dev Worker; its repo forbids
+  agents calling it, so it is checked through the Cloudflare API only.
 
-- Add **Zone > Workers Routes > Edit** on `mccorlabs.com` to each deploy token. No deploy token has
-  a zone permission today, so a first deploy with a domain fails without it.
-  Source: https://developers.cloudflare.com/workers/authorization/workers/
-- Lit & Found and Sleeper share one token today. Give Lit & Found its own, so rotating one cannot
-  break the other.
-- Add a `ROOT_DOMAIN` field, value `mccorlabs.com`, to each app's 1Password item. Nothing reads it
-  until the app's env file and deploy script change, so it is safe to add early.
-  - [x] Sleeper MCP Server, MNdex MCP Server (2026-12-15).
-  - [ ] Lit and Found Dev and Lit and Found Prod: `EXPO_PUBLIC_ROOT_DOMAIN`. Owner adds it in the
-        1Password app: `op item edit` refuses these two items because they are Password items with
-        an empty password ("Password item requires ps value").
-  - [ ] MedicarePRO: there are two items, "MedicarePRO CRM MCP Server Marc" and "... Nate". Which
-        one deploys the `medicarepro-crm-mcp-server` Worker is settled at its step.
-  - OurFamilyWizard gets no field early: its script already reads `CUSTOM_DOMAIN`, so filling it
-    now would break the next deploy before the zone exists.
+NOT PROVEN: a real sign-in at each new address (MNdex, MedicarePRO and Lit & Found, live and dev).
+The sign-in metadata names each new address, but nobody has signed in there yet. The owner proves
+it when re-adding the connectors and signing in to Lit & Found.
 
-### 3.3 Per app, in this order
+### 3.3 Check for every app
 
-Each app's deploy script gets the full rule from 3.1, including the `dev.` branch, even when the
-app has no dev Worker yet. Its first dev deploy then lands on `dev.<app>.mccorlabs.com` with no
-further change. Each script's tests cover both names.
+`GET /accounts/<id>/workers/domains` lists the hostname against the right Worker, and the
+certificate pack for it is `active`.
 
-**1. `sleeper-mcp-server`** (no sign-in and no stored data, so nothing can break)
+### 3.4 Undo
 
-- `app.env`: `ROOT_DOMAIN="op://Sleeper MCP Server/Sleeper MCP Server/ROOT_DOMAIN"`. The file has
-  no `CUSTOM_DOMAIN` line today, so the script's existing support could never be used.
-- `scripts/deploy.mjs:4,14`: the rule, passed as `--domain`.
-- After a good deploy: `server.json:7,11`, `README.md:10,32,34`, `evals/mcp.py:7`, the
-  `wrangler.jsonc:15` comment, the 1Password field `MCP_URL` and the GitHub variable `MCP_URL`.
-- Re-add the Claude connector at the new address.
-- Check: `https://sleeper-mcp-server.mccorlabs.com/mcp` answers the same as the `workers.dev`
-  address.
-
-**2. `mndex-mcp-server`**
-
-- `app.env`: the `ROOT_DOMAIN` line for its item. `CUSTOM_DOMAIN` is already there (`app.env:20`).
-- `scripts/wrangler.mjs:119`: the rule. `tests/wrangler-config.test.ts`, `README.md:10,31-33`,
-  `CLAUDE.md:225-226`.
-- After a good deploy: 1Password `MCP_URL`, the GitHub variable `MCP_URL` (`ci.yml:45`) and the
-  deployed `SOURCE_USER_AGENT`.
-- Sign-in is tied to the hostname, so a client that moves address signs in once more.
-- Stripe is not wired yet. Register it against the new hostname only.
-
-**3. `glowsota`, Lit & Found dev, then prod**
-
-Sign-in breaks on a new hostname unless these are done first, in this order:
-
-1. [x] Add the new hostname to its Turnstile widget, because every sign-in needs a Turnstile token
-       (`src/lib/signin.ts:27`). Done 2026-12-15: `lit-and-found.mccorlabs.com` on "Lit & Found" and
-       `dev.lit-and-found.mccorlabs.com` on "Lit & Found Dev". The `workers.dev` names were
-       removed on 2026-12-17, when the workers.dev addresses were switched off.
-2. Add `https://<new hostname>/**` to Redirect URLs in the matching Supabase project. The
-   `workers.dev` entries were removed on 2026-12-17, with the workers.dev addresses.
-3. Deploy with the domain.
-4. Switch the Supabase Site URL to the new hostname. It holds one value.
-
-Files:
-
-- `app.dev.env` and `app.prod.env`: `EXPO_PUBLIC_ROOT_DOMAIN`, each pointing at its own item. The
-  native apps read only `EXPO_PUBLIC_*` values (`scripts/eas-env.mjs:6-17`), and
-  `src/lib/outside.ts:4` builds the share link from it.
-- `scripts/deploy.mjs:23`: `--domain <host>` and `--var SITE_ORIGIN:https://<host>`, where the host
-  is `lit-and-found.<root>` or `dev.lit-and-found.<root>` by target. Read
-  `env.EXPO_PUBLIC_ROOT_DOMAIN`.
-- `src/lib/outside.ts:4`: build `SITE` from `EXPO_PUBLIC_ROOT_DOMAIN`. Fail the build when it is
-  empty. Add a unit test.
-- `.github/workflows/ci.yml:141`, `scripts/deploy.test.mjs`, `README.md:67`, `CLAUDE.md:34`,
-  `docs/plans/dev-prod-split.md:68-69`.
-- Run `pnpm eas:env` so the native build settings get the value.
-
-Checks:
-
-- `https://dev.lit-and-found.mccorlabs.com/` returns 302 to `*.cloudflareaccess.com`.
-- `https://lit-and-found.mccorlabs.com/` returns 200.
-- On each hostname, a star (anonymous sign-in) and an email sign-in both work. A plain 200 does not
-  prove sign-in.
-
-NOT PROVEN: the current Supabase Site URL and Redirect URLs, and that the dev sign-in gate covers
-the custom hostname in practice. Cloudflare's docs say it does. Both are settled on dev first.
-
-**4. `ourfamilywizard-mcp-server`** (owner only)
-
-A standing rule blocks agents from running or testing this code. Its script already supports
-`CUSTOM_DOMAIN` (`scripts/wrangler.mjs:159`) and the field exists, so no code change is needed.
-
-- Owner fills `CUSTOM_DOMAIN` with `ourfamilywizard-mcp-server.mccorlabs.com`, runs
-  `pnpm worker:deploy`, re-adds the connector and signs in again.
-
-**5. `medicarepro-crm-mcp-server`** (last; a hard switch)
-
-Its public address is fixed in three places: `MCP_RESOURCE`, `ACCESS_REDIRECT_URL` and the Access
-application's redirect address. The old and new addresses cannot work side by side.
-
-- Add the new `/callback` to the Access application first. The deploy pre-check refuses a redirect
-  address that is not registered (`scripts/check-access-config.mjs`).
-- `scripts/deploy.sh:172`: add `--domain`, and build `MCP_RESOURCE` and `ACCESS_REDIRECT_URL` from
-  the hostname only when `ROOT_DOMAIN` is set.
-- Re-add the connector in the same sitting.
-- Undo: empty `ROOT_DOMAIN`, restore the two address fields, redeploy.
-
-### 3.4 Check for every app
-
-`GET /accounts/<id>/workers/domains` lists the hostname against the right Worker.
-
-### 3.5 Undo
-
-The hostnames are custom domains attached through the Cloudflare API, so an undo detaches the
-domain through the same API; no redeploy is needed. Sleeper, MNdex and OurFamilyWizard keep
-answering at their `workers.dev` addresses. MedicarePRO and Lit & Found do not: MedicarePRO's
-`MCP_RESOURCE` and Access callbacks name only the new hosts, and Lit & Found's `workers.dev`
-addresses are switched off. Undoing either one means restoring those settings first.
+Detach the domain through the same API; that part needs no redeploy. Sleeper, MNdex and
+OurFamilyWizard then answer only at their `workers.dev` addresses again. MedicarePRO's
+`workers.dev` address still answers, but it signs in again only after `MCP_RESOURCE`,
+`ACCESS_REDIRECT_URL` and the Access callbacks are restored and it is redeployed. Lit & Found also
+needs `workers_dev` switched back on and its old Turnstile, Access and Supabase entries re-added.
 
 ## Phase 4: remove Route 53
 
@@ -556,12 +462,11 @@ NOT PROVEN: that changing `validation_record_fqdns` plans no replace. If it does
 
 ## Adding a future app
 
-1. A deploy token with Workers Scripts Edit, plus Zone > Workers Routes > Edit on `mccorlabs.com`.
-   One token covers both the prod and the dev Worker.
-2. A `ROOT_DOMAIN` field in the app's prod and dev 1Password items, and its line in each env file.
-3. The rule from 3.1 in the deploy script.
-4. Deploy. The prod Worker answers at `<app>.mccorlabs.com`, and the `<app>-dev` Worker at
-   `dev.<app>.mccorlabs.com`.
+1. Its own Cloudflare token, named `<App> Cloudflare API Token`, with only the permissions its
+   deploy needs (no zone permission), and a copy under the same name in the Secrets vault.
+2. Deploy the prod Worker and the `<app>-dev` Worker.
+3. Attach `<app>.mccorlabs.com` and `dev.<app>.mccorlabs.com` through the API (3.1), then check
+   them as in 3.3.
 
 Nothing changes in this repo.
 
@@ -577,18 +482,15 @@ Nothing changes in this repo.
 
 ## Who does what
 
-| Action                                                                                 | Who                                            |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Create the Terraform token; edit the deploy tokens                                     | Owner                                          |
-| Change name servers at Namecheap                                                       | Owner                                          |
-| OurFamilyWizard deploy and connector                                                   | Owner                                          |
-| Re-add connectors and sign in                                                          | Owner                                          |
-| Supabase address settings                                                              | Owner, unless a tool can set them (NOT PROVEN) |
-| 1Password fields, Terraform, deploy scripts, Turnstile hostnames, deploys, every check | Assistant                                      |
+| Action                                                                              | Who       |
+| ----------------------------------------------------------------------------------- | --------- |
+| Change name servers at Namecheap                                                    | Owner     |
+| Re-add connectors and sign in                                                       | Owner     |
+| Tokens, custom domains, Supabase, 1Password fields, Terraform, deploys, every check | Assistant |
 
-The assistant's Cloudflare connection can write: it updated both Turnstile widgets on 2026-12-15.
-It cannot read or create API tokens (`GET /user/tokens` returns 403, "No OAuth scope covers this
-endpoint"), so every token step stays with the owner.
+The assistant's Cloudflare connection writes Workers, DNS, Access and Turnstile settings but cannot
+read or create API tokens (403, "No OAuth scope covers this endpoint"). Token work uses the
+1Password item "Cloudflare Create API Tokens Token", with the owner's OK each time.
 
 ## Cost per month
 

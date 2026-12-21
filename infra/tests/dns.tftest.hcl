@@ -23,10 +23,9 @@ override_module {
 override_module {
   target = module.site
   outputs = {
-    bucket_name                 = "t-site"
-    distribution_id             = "EABC"
-    distribution_domain_name    = "d1.cloudfront.net"
-    distribution_hosted_zone_id = "Z2FDTNDATAQYW2"
+    bucket_name              = "t-site"
+    distribution_id          = "EABC"
+    distribution_domain_name = "d1.cloudfront.net"
   }
 }
 
@@ -66,7 +65,6 @@ override_resource {
 variables {
   NAME                  = "t"
   DOMAIN_NAME           = "example.com"
-  DELEGATION_SET_ID     = "N1234567890"
   ADMIN_MAILBOX         = "marcm"
   ALERT_EMAIL           = "alerts@example.com"
   GITHUB_SUBJECT_PREFIX = "repo:owner@1/repo@2"
@@ -82,18 +80,8 @@ run "caa_records" {
   command = plan
 
   assert {
-    condition     = aws_route53_record.caa[0].name == "example.com" && aws_route53_record.caa[0].type == "CAA"
-    error_message = "The CAA record must sit at the zone apex."
-  }
-
-  assert {
-    condition     = toset(aws_route53_record.caa[0].records) == toset(["0 issue \"amazon.com\"", "0 issue \"letsencrypt.org\"", "0 issuewild \";\""])
-    error_message = "CAA must allow only ACM and Let's Encrypt and forbid wildcard certificates."
-  }
-
-  assert {
-    condition     = alltrue([for r in cloudflare_dns_record.caa : r.name == "example.com" && r.type == "CAA" && r.data.flags == 0])
-    error_message = "Every Cloudflare CAA record must sit at the zone apex."
+    condition     = alltrue([for r in cloudflare_dns_record.caa : r.name == "example.com" && r.type == "CAA" && r.data.flags == 0 && r.ttl == 3600])
+    error_message = "Every CAA record must sit at the zone apex, with a one-hour TTL."
   }
 
   assert {
@@ -106,22 +94,17 @@ run "prod_owns_the_zone" {
   command = plan
 
   assert {
-    condition     = length(aws_route53_zone.this) == 1 && length(data.aws_route53_zone.parent) == 0
-    error_message = "The prod stack must create the zone and look up nothing."
+    condition     = length(cloudflare_zone.this) == 1 && cloudflare_zone.this[0].name == "example.com" && cloudflare_zone.this[0].account.id == "acct123" && cloudflare_zone.this[0].type == "full" && length(data.cloudflare_zone.parent) == 0
+    error_message = "The prod stack must own a full Cloudflare zone in the given account and look up nothing."
   }
 
   assert {
-    condition     = length(cloudflare_zone.this) == 1 && cloudflare_zone.this[0].name == "example.com" && cloudflare_zone.this[0].account.id == "acct123" && length(data.cloudflare_zone.parent) == 0
-    error_message = "The prod stack must own the Cloudflare zone in the given account and look up nothing."
+    condition     = toset(keys(cloudflare_dns_record.site)) == toset(["example.com", "www.example.com"]) && alltrue([for r in cloudflare_dns_record.site : r.type == "CNAME" && r.content == "d1.cloudfront.net" && r.proxied == false && r.ttl == 300])
+    error_message = "The apex and www must be DNS-only CNAMEs to CloudFront, with a five-minute TTL."
   }
 
   assert {
-    condition     = toset(keys(cloudflare_dns_record.site)) == toset(["example.com", "www.example.com"]) && alltrue([for r in cloudflare_dns_record.site : r.type == "CNAME" && r.content == "d1.cloudfront.net" && r.proxied == false])
-    error_message = "Cloudflare must copy the apex and www as DNS-only CNAMEs to CloudFront."
-  }
-
-  assert {
-    condition     = toset(keys(aws_route53_record.site)) == toset(["example.com-A", "example.com-AAAA", "www.example.com-A", "www.example.com-AAAA"])
+    condition     = toset(local.hostnames) == toset(["example.com", "www.example.com"])
     error_message = "The prod stack must serve the apex and www."
   }
 
@@ -138,14 +121,8 @@ run "dev_writes_into_the_parent_zone" {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
     ROUTE53_ZONE_NAME   = "example.com"
-    DELEGATION_SET_ID   = ""
     BASIC_AUTH_USER     = "dev"
     BASIC_AUTH_PASSWORD = "0123456789abcdef"
-  }
-
-  override_data {
-    target = data.aws_route53_zone.parent
-    values = { zone_id = "ZPARENT" }
   }
 
   override_data {
@@ -159,11 +136,6 @@ run "dev_writes_into_the_parent_zone" {
   }
 
   assert {
-    condition     = length(aws_route53_zone.this) == 0 && length(aws_route53_record.caa) == 0
-    error_message = "The dev stack must not create a zone or a CAA record."
-  }
-
-  assert {
     condition     = length(cloudflare_zone.this) == 0 && length(cloudflare_dns_record.caa) == 0
     error_message = "The dev stack must not create a Cloudflare zone or a Cloudflare CAA record."
   }
@@ -173,10 +145,6 @@ run "dev_writes_into_the_parent_zone" {
     error_message = "The dev stack must write exactly one DNS-only Cloudflare site record, into the parent zone."
   }
 
-  assert {
-    condition     = toset(keys(aws_route53_record.site)) == toset(["dev.example.com-A", "dev.example.com-AAAA"]) && alltrue([for r in aws_route53_record.site : r.zone_id == "ZPARENT"])
-    error_message = "The dev stack must write only its own A and AAAA records, into the parent zone, with no www."
-  }
 
   assert {
     condition     = length(module.mail) == 0 && local.ses_identity_arn == "arn:aws:ses:us-east-1:111111111111:identity/example.com"

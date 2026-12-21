@@ -23,10 +23,9 @@ override_module {
 override_module {
   target = module.site
   outputs = {
-    bucket_name                 = "t-site"
-    distribution_id             = "EABC"
-    distribution_domain_name    = "d1.cloudfront.net"
-    distribution_hosted_zone_id = "Z2FDTNDATAQYW2"
+    bucket_name              = "t-site"
+    distribution_id          = "EABC"
+    distribution_domain_name = "d1.cloudfront.net"
   }
 }
 
@@ -66,7 +65,6 @@ override_resource {
 variables {
   NAME                  = "t"
   DOMAIN_NAME           = "example.com"
-  DELEGATION_SET_ID     = "N1234567890"
   ADMIN_MAILBOX         = "marcm"
   ALERT_EMAIL           = "alerts@example.com"
   GITHUB_SUBJECT_PREFIX = "repo:owner@1/repo@2"
@@ -198,14 +196,8 @@ run "dev_stack_has_no_evals" {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
     ROUTE53_ZONE_NAME   = "example.com"
-    DELEGATION_SET_ID   = ""
     BASIC_AUTH_USER     = "dev"
     BASIC_AUTH_PASSWORD = "0123456789abcdef"
-  }
-
-  override_data {
-    target = data.aws_route53_zone.parent
-    values = { zone_id = "ZPARENT" }
   }
 
   assert {

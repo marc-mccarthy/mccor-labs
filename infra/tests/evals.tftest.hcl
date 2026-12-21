@@ -195,7 +195,7 @@ run "dev_stack_has_no_evals" {
   variables {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
-    ROUTE53_ZONE_NAME   = "example.com"
+    ZONE_NAME           = "example.com"
     BASIC_AUTH_USER     = "dev"
     BASIC_AUTH_PASSWORD = "0123456789abcdef"
   }

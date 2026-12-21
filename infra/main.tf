@@ -25,8 +25,8 @@ provider "aws" {
 
 locals {
   has_domain         = var.DOMAIN_NAME != ""
-  manage_zone        = local.has_domain && var.ROUTE53_ZONE_NAME == ""
-  zone_name          = local.manage_zone ? var.DOMAIN_NAME : var.ROUTE53_ZONE_NAME
+  manage_zone        = local.has_domain && var.ZONE_NAME == ""
+  zone_name          = local.manage_zone ? var.DOMAIN_NAME : var.ZONE_NAME
   cloudflare_zone_id = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
   hostnames          = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
   site_url           = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"

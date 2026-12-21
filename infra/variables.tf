@@ -25,19 +25,19 @@ variable "ENV" {
   }
 }
 
-variable "ROUTE53_ZONE_NAME" {
+variable "ZONE_NAME" {
   description = "Existing parent Cloudflare zone to write this stack's records into, e.g. example.com for dev.example.com. Empty creates the zone for domain_name. Required for dev."
   type        = string
   default     = ""
 
   validation {
-    condition     = var.ROUTE53_ZONE_NAME == "" || endswith(var.DOMAIN_NAME, ".${var.ROUTE53_ZONE_NAME}")
-    error_message = "route53_zone_name must be a parent of domain_name."
+    condition     = var.ZONE_NAME == "" || endswith(var.DOMAIN_NAME, ".${var.ZONE_NAME}")
+    error_message = "zone_name must be a parent of domain_name."
   }
 
   validation {
-    condition     = var.ENV != "dev" || var.ROUTE53_ZONE_NAME != ""
-    error_message = "route53_zone_name is required for dev. Fill in its field in the 1Password item that app.dev.env points at."
+    condition     = var.ENV != "dev" || var.ZONE_NAME != ""
+    error_message = "zone_name is required for dev. Fill in its field in the 1Password item that app.dev.env points at."
   }
 }
 

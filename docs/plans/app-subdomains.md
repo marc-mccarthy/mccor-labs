@@ -10,18 +10,13 @@ Every Cloudflare app and MCP server answers at `<app>.mccorlabs.com`, with its d
 ## Done
 
 The DNS moved to Cloudflare on 2026-12-16, and every app and its dev copy answers at its
-mccorlabs.com address. Route 53 was removed on 2026-12-21, so Cloudflare holds the only copy of
-every record. How it works now is in the README:
+mccorlabs.com address. Route 53 was removed completely on 2026-12-21. How it works now is in the README:
 [Cloudflare apps on mccorlabs.com](../../README.md#cloudflare-apps-on-mccorlabscom) and
 [Environments](../../README.md#environments). The rest of the history is in git.
 
 Ruling: app addresses are Worker custom domains attached once through the Cloudflare API, not by
 the deploy scripts (cost if wrong: a later move back to per-deploy domains, which needs a zone
 permission on every deploy token).
-
-Ruling: the Route 53 removal keeps the setting name `ROUTE53_ZONE_NAME` (it now names the parent
-Cloudflare zone) and leaves the bootstrap delegation set, which has `prevent_destroy` (cost if wrong:
-a misleading setting name, and an unused delegation set until bootstrap is changed by hand).
 
 ## Open work
 

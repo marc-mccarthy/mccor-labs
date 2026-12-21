@@ -27,7 +27,6 @@ locals {
   has_domain         = var.DOMAIN_NAME != ""
   manage_zone        = local.has_domain && var.ROUTE53_ZONE_NAME == ""
   zone_name          = local.manage_zone ? var.DOMAIN_NAME : var.ROUTE53_ZONE_NAME
-  zone_id            = local.manage_zone ? aws_route53_zone.this[0].zone_id : one(data.aws_route53_zone.parent[*].zone_id)
   cloudflare_zone_id = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
   hostnames          = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
   site_url           = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
@@ -49,7 +48,6 @@ module "mail" {
 
   name               = var.NAME
   domain_name        = var.DOMAIN_NAME
-  zone_id            = local.zone_id
   cloudflare_zone_id = local.cloudflare_zone_id
   admin_mailbox      = var.ADMIN_MAILBOX
   alarm_topic_arn    = aws_sns_topic.alerts[0].arn
@@ -64,9 +62,8 @@ module "certificate" {
   source             = "./modules/certificate"
   domain_name        = var.DOMAIN_NAME
   alternative_names  = slice(local.hostnames, 1, length(local.hostnames))
-  zone_id            = local.zone_id
-  cloudflare_records = local.has_domain
   cloudflare_zone_id = local.cloudflare_zone_id
+  alarm_topic_arn    = aws_sns_topic.alerts[0].arn
 }
 
 module "lab_api" {

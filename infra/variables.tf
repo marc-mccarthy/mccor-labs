@@ -26,7 +26,7 @@ variable "ENV" {
 }
 
 variable "ROUTE53_ZONE_NAME" {
-  description = "Existing parent zone to write this stack's records into, e.g. example.com for dev.example.com. Empty creates a zone for domain_name. Required for dev."
+  description = "Existing parent Cloudflare zone to write this stack's records into, e.g. example.com for dev.example.com. Empty creates the zone for domain_name. Required for dev."
   type        = string
   default     = ""
 
@@ -76,17 +76,6 @@ variable "DOMAIN_NAME" {
   validation {
     condition     = var.DOMAIN_NAME == "" || can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", var.DOMAIN_NAME))
     error_message = "domain_name must be empty or a lowercase domain such as example.com."
-  }
-}
-
-variable "DELEGATION_SET_ID" {
-  description = "Reusable delegation set from infra/bootstrap. Required when this stack creates the zone."
-  type        = string
-  default     = ""
-
-  validation {
-    condition     = var.DOMAIN_NAME == "" || var.ROUTE53_ZONE_NAME != "" || length(var.DELEGATION_SET_ID) > 0
-    error_message = "delegation_set_id is blank. Fill in its field in the 1Password item that app.env points at."
   }
 }
 

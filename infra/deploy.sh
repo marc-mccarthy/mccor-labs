@@ -33,7 +33,7 @@ while IFS= read -r name; do
 done < <(sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$SETTINGS")
 for name in "${SETTING_NAMES[@]}"; do
   case $name in
-    TF_VAR_DELEGATION_SET_ID | TF_VAR_ROUTE53_ZONE_NAME | TF_VAR_BASIC_AUTH_USER | TF_VAR_BASIC_AUTH_PASSWORD) continue ;;
+    TF_VAR_ROUTE53_ZONE_NAME | TF_VAR_BASIC_AUTH_USER | TF_VAR_BASIC_AUTH_PASSWORD) continue ;;
     TF_VAR_MAIL_* | NEXT_PUBLIC_GA_ID) [[ "${APP_ENV:-prod}" == dev ]] && continue ;;
   esac
   if [[ ($name == TF_VAR_DOMAIN_NAME || $name == DOMAIN_NAME) && "${ALLOW_EMPTY_DOMAIN:-}" == 1 ]]; then

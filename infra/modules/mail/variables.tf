@@ -8,11 +8,6 @@ variable "domain_name" {
   type        = string
 }
 
-variable "zone_id" {
-  description = "Route 53 zone for domain_name"
-  type        = string
-}
-
 variable "admin_mailbox" {
   description = "Mailbox that receives DMARC reports when the module publishes its own DMARC policy"
   type        = string

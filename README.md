@@ -2,7 +2,7 @@
 
 All Terraform. The static site costs almost nothing to run. Two stacks:
 
-- **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the Route 53 delegation set, the GitHub Actions Terraform roles (one for `main`, one for `develop`), the budget alert and, once the domain is in Route 53, the registered domain. You apply it by hand from your laptop: once at setup, and again whenever it changes.
+- **`infra/bootstrap`** holds what must outlive everything else: the state bucket, a Route 53 delegation set that nothing uses since DNS moved to Cloudflare, the GitHub Actions Terraform roles (one for `main`, one for `develop`), the budget alert and an optional Route 53 domain registration, which stays off. You apply it by hand from your laptop: once at setup, and again whenever it changes.
 - **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```
@@ -44,15 +44,13 @@ app.env, app.dev.env     <- prod and dev settings: op:// references into 1Passwo
 | Piece              | Cost                                                       |
 | ------------------ | ---------------------------------------------------------- |
 | Domain             | whatever your registrar charges you yearly                 |
-| Route 53 DNS zone  | $0.50/month                                                |
 | Cloudflare zone    | $0 (Free plan)                                             |
 | HTTPS certificates | $0                                                         |
 | S3 + CloudFront    | pennies at low traffic                                     |
 | Mailboxes          | whatever your hosted mail provider charges; nothing on AWS |
 | Budget alerts      | $0                                                         |
 
-The Route 53 zone is the _fixed_ cost. With an empty `domain_name` it is not
-created.
+The domain is the only fixed cost.
 
 ## Mail
 
@@ -61,8 +59,8 @@ not in Terraform; Terraform owns only the mail DNS records, built from the `MAIL
 changing provider is a settings change. Migadu was the runner-up; it caps sending at 20 messages a
 day. AWS has no mailbox product.
 
-- SPF is `v=spf1 include:<MAIL_SPF_INCLUDE> include:amazonses.com -all`. Route 53 keeps every apex
-  TXT value in one record set, so SPF and `MAIL_VERIFY_TXT` share it.
+- SPF is `v=spf1 include:<MAIL_SPF_INCLUDE> include:amazonses.com -all`. SPF and
+  `MAIL_VERIFY_TXT` are separate TXT records at the apex.
 - A `_dmarc` entry in `MAIL_CNAMES` uses the provider's DMARC policy, which today is
   `p=reject`. Without it the module publishes `p=quarantine` with reports to the admin mailbox. A
   CNAME cannot share a name with a TXT, so switching replaces the record.
@@ -89,22 +87,29 @@ r aws sts get-caller-identity
 
 ### 2. Fill in your settings
 
-Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `DELEGATION_SET_ID`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ROUTE53_ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it holds only `op://` references, apart from the literal `NEXT_PUBLIC_LAB_LIVE=1`. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
+Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `DOMAIN_REGISTRAR_IS_ROUTE53`, `DOMAIN_CONTACT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ROUTE53_ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it holds only `op://` references, apart from the literal `NEXT_PUBLIC_LAB_LIVE=1`. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
 
-Two fields need care. `DELEGATION_SET_ID` is the one you fill in after step 3, from the bootstrap output. `DOMAIN_REGISTRAR_IS_ROUTE53` stays `false` until the domain has been transferred to Route 53. `DOMAIN_CONTACT` holds the registrant contact as JSON, or the literal `null` until then, and is never left empty.
+Two fields need care. `DOMAIN_REGISTRAR_IS_ROUTE53` stays `false`: DNS is on Cloudflare, and `true` would point the domain at the Route 53 delegation set, which serves no records. `DOMAIN_CONTACT` holds the registrant contact as JSON, or the literal `null`, and is never left empty.
 
 ### 3. Apply the bootstrap stack
 
 You apply `infra/bootstrap` by hand from your laptop, at setup and again whenever it changes. The first apply runs on local state, with `TF_VAR_ENABLE_BUDGET=false` if another stack still owns a budget with the same name. Then `terraform init -migrate-state` moves the state into the versioned S3 bucket the stack created (see `infra/bootstrap/backend.tf`), so it does not stay on your machine. `deploy.sh` does not run it, so run each `terraform` command through `r` from step 1.
 
-Afterwards, put the `delegation_set_id` output in the `DELEGATION_SET_ID` field in 1Password. The `name_servers` output lists the four name servers for step 4.
+### 4. Point Namecheap at Cloudflare
 
-### 4. Point Namecheap at Route 53
+The main stack creates the Cloudflare zone, and its certificate waits until that zone answers. So
+create the zone on its own first, then read its name servers:
+
+```bash
+r terraform -chdir=infra init -reconfigure
+r terraform -chdir=infra apply -target=cloudflare_zone.this
+r terraform -chdir=infra output cloudflare_name_servers
+```
 
 Namecheap → **Domain List** → **Manage** next to your domain → **Nameservers** →
-choose **Custom DNS** → enter the four name servers from step 3 → click the
-green checkmark. That's the only thing to change at Namecheap; every other DNS
-record lives in Route 53 once the main stack is applied.
+choose **Custom DNS** → enter the two name servers → click the green checkmark. That's the only
+thing to change at Namecheap; every other DNS record lives in Cloudflare once the main stack is
+applied.
 
 Wait until the change is live (often minutes, up to 48 hours):
 
@@ -112,10 +117,10 @@ Wait until the change is live (often minutes, up to 48 hours):
 dig +short NS example.com
 ```
 
-When it lists the `awsdns` name servers, continue. (Windows: `nslookup -type=ns example.com`.)
+When it lists the `ns.cloudflare.com` name servers, continue. (Windows: `nslookup -type=ns example.com`.)
 
-`mccorlabs.com` itself no longer uses this step: since 2026-12-16 its name servers are Cloudflare's
-`armando.ns.cloudflare.com` and `bethany.ns.cloudflare.com` (see [Environments](#environments)).
+For `mccorlabs.com` this is done: since 2026-12-16 its name servers are
+`armando.ns.cloudflare.com` and `bethany.ns.cloudflare.com`.
 
 ## Environments
 
@@ -136,10 +141,10 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   4. Fast-forward `develop` to `main` (`git push origin origin/main:develop`), so the two branches hold the same history and the next round starts without conflicts.
 - `.github/workflows/branch-flow.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The ruleset "main: develop only, merge commits" (repo Settings → Rules) enforces this on GitHub, with no bypass: `main` changes only through a PR, the branch-flow check must pass, the only merge method is a merge commit, and `main` cannot be force-pushed or deleted.
-- The prod stack owns the Route 53 zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ROUTE53_ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
-- Cloudflare answers the public for `mccorlabs.com`: the name servers moved to it on 2026-12-16. Route 53 still holds a copy of every record this repo's Terraform manages until it is removed ([plan](docs/plans/app-subdomains.md)). The prod stack owns the Cloudflare zone, its CAA records (which also allow `pki.goog` and `ssl.com`) and prod's records; the dev stack looks the zone up and writes only its own. Every website and mail record is DNS-only, never proxied.
+- The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ROUTE53_ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
+- DNS is Cloudflare only: the name servers moved there on 2026-12-16, and the Route 53 copy of the records was removed on 2026-12-21. The CAA records also allow `pki.goog` and `ssl.com`, for Cloudflare's own certificates. Every website and mail record is DNS-only, never proxied. Each stack's certificate validates through its Cloudflare records, and an alarm on the alerts topic fires if it is under 30 days from expiry.
 - Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
-- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `DELEGATION_SET_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
+- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ROUTE53_ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
 - The dev CI Terraform role is account admin and trusts only `develop`, so anyone who can push to `develop` can change prod resources. Only the owner pushes to this repo.
 - Known trade-offs: dev's spend brake, like prod's, watches account-wide spend; the dev password sits in the CloudFront function code and the Terraform state (rotate the 1Password field and redeploy if it leaks); the viewer function's code is a sensitive value, so plan output hides it (read it with `terraform show -json`); and prod's live check reads its empty `BASIC_AUTH_*` fields through 1Password, so a 1Password outage can fail a finished prod deploy.
 
@@ -194,7 +199,7 @@ If `terraform init` changes `infra/.terraform.lock.hcl` or
 
 ## Deleting
 
-The prod and dev copies of the main stack are removed from your laptop only: `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Remove dev first. Its records sit in the prod zone, and Route 53 refuses to delete a zone that still holds them. Build the API packages first with `pnpm -F api build`; the apply and destroy steps hash them. Each site bucket refuses to be deleted while it holds files, so each block turns that protection off first, then destroys.
+The prod and dev copies of the main stack are removed from your laptop only: `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Remove dev first, because its records sit in prod's Cloudflare zone. Build the API packages first with `pnpm -F api build`; the apply and destroy steps hash them. Each site bucket refuses to be deleted while it holds files, so each block turns that protection off first, then destroys.
 
 The dev stack holds no zone and no mail records. It holds the dev site and its API, its certificate and records in the prod zone, its alerts topic and its CI deploy role:
 
@@ -213,11 +218,11 @@ r env TF_VAR_PROTECT_DATA=false terraform -chdir=infra apply -target=module.site
 r env TF_VAR_PROTECT_DATA=false terraform -chdir=infra destroy
 ```
 
-**This permanently deletes the live site, every file in it and the DNS zone with its mail records.**
+**This permanently deletes the live site, every file in it and its DNS and mail records.**
 
 The Cloudflare zone carries `prevent_destroy`, so the prod destroy stops with an error until the zone is removed from the state or the code.
 
-The bootstrap stack in `infra/bootstrap` is permanent: its state bucket and delegation set carry `prevent_destroy`, so there is no destroy step for it. The zone's name servers survive a destroy because they belong to the delegation set.
+The bootstrap stack in `infra/bootstrap` is permanent: its state bucket and delegation set carry `prevent_destroy`, so there is no destroy step for it.
 
 ## Your real frontend
 
@@ -419,4 +424,4 @@ status 404).
 - Create the 1Password service account or the `OP_SERVICE_ACCOUNT_TOKEN` GitHub secret that CI uses
 - Change the name servers at Namecheap (step 4, once)
 - Create the Cloudflare account or its API token
-- Register or transfer the domain; `infra/bootstrap` only manages it once it is in your Route 53 account
+- Register or transfer the domain (it stays at Namecheap)

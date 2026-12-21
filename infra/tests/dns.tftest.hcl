@@ -120,7 +120,7 @@ run "dev_writes_into_the_parent_zone" {
   variables {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
-    ROUTE53_ZONE_NAME   = "example.com"
+    ZONE_NAME           = "example.com"
     BASIC_AUTH_USER     = "dev"
     BASIC_AUTH_PASSWORD = "0123456789abcdef"
   }
@@ -172,16 +172,16 @@ run "dev_requires_a_parent_zone" {
     BASIC_AUTH_PASSWORD = "0123456789abcdef"
   }
 
-  expect_failures = [var.ROUTE53_ZONE_NAME]
+  expect_failures = [var.ZONE_NAME]
 }
 
 run "dev_requires_a_password" {
   command = plan
 
   variables {
-    ENV               = "dev"
-    DOMAIN_NAME       = "dev.example.com"
-    ROUTE53_ZONE_NAME = "example.com"
+    ENV         = "dev"
+    DOMAIN_NAME = "dev.example.com"
+    ZONE_NAME   = "example.com"
   }
 
   expect_failures = [var.BASIC_AUTH_USER]
@@ -191,11 +191,11 @@ run "zone_must_be_a_parent" {
   command = plan
 
   variables {
-    DOMAIN_NAME       = "dev.example.com"
-    ROUTE53_ZONE_NAME = "other.com"
+    DOMAIN_NAME = "dev.example.com"
+    ZONE_NAME   = "other.com"
   }
 
-  expect_failures = [var.ROUTE53_ZONE_NAME]
+  expect_failures = [var.ZONE_NAME]
 }
 
 run "password_both_or_neither" {

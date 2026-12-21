@@ -16,10 +16,6 @@ variable "ENV" {
   type        = string
   default     = "prod"
 }
-variable "DOMAIN_NAME" {
-  description = "Domain registered in Route 53 once transferred"
-  type        = string
-}
 variable "ALERT_EMAIL" {
   description = "Email that receives budget alerts"
   type        = string
@@ -40,32 +36,5 @@ variable "GITHUB_SUBJECT_PREFIX" {
   validation {
     condition     = can(regex("^repo:[^/]+@[0-9]+/[^/]+@[0-9]+$", var.GITHUB_SUBJECT_PREFIX))
     error_message = "github_subject_prefix must look like repo:<owner>@<owner_id>/<repo>@<repo_id>."
-  }
-}
-variable "DOMAIN_REGISTRAR_IS_ROUTE53" {
-  description = "True only after the domain transfer to Route 53 has completed"
-  type        = bool
-  default     = false
-}
-variable "DOMAIN_CONTACT" {
-  description = "Registrant contact for the registered domain; must match what the transfer used"
-  type = object({
-    contact_type      = string
-    organization_name = optional(string)
-    first_name        = string
-    last_name         = string
-    email             = string
-    phone_number      = string
-    address_line_1    = string
-    address_line_2    = optional(string)
-    city              = string
-    state             = string
-    zip_code          = string
-    country_code      = string
-  })
-  default = null
-  validation {
-    condition     = !var.DOMAIN_REGISTRAR_IS_ROUTE53 || (var.DOMAIN_CONTACT != null && can(regex("^\\+[0-9]+\\.[0-9]+$", try(var.DOMAIN_CONTACT.phone_number, ""))))
-    error_message = "domain_contact is required, with phone_number as +<country>.<number>, when domain_registrar_is_route53 is true."
   }
 }

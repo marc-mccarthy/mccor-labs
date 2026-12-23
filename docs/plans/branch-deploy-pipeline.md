@@ -4,8 +4,8 @@ Created: 2026-12-23. Last update: 2026-12-23.
 
 An audit of how mccor-labs moves code from a feature branch to dev and then to prod, and a design
 for making that one pattern exact here and repeatable in the other deployed repos under `~/repos`.
-Nothing in this file has been built yet. The design needs the owner's answers to the five decisions
-below before any task starts.
+The owner settled the five decisions below on 2026-12-23. Task T6 (the Claude Code layer) is built
+first, because it sets how every later task is branched, tested and shipped.
 
 How it was checked: eight read-only readers mapped the workflows, the live GitHub settings, the
 Terraform code, the live AWS account, the live Cloudflare account, the Claude Code rules and hooks,
@@ -15,31 +15,27 @@ checked by hand, because two checkers stalled while reading `~/.claude`. Each fi
 its second-pass verdict. Nothing was changed in GitHub, AWS, Cloudflare or 1Password, and no
 workflow was started.
 
-## Decisions for the owner
+## Decisions
 
-Each has a recommendation. The tasks at the end assume the recommendations.
-
-1. **How strict is `develop`?** Today it has no rules. Recommended: require a pull request and one
-   required check on `develop`, and stop re-syncing `develop` to `main` after a release. The re-sync
-   is not needed (finding M1), and it is the only thing a strict `develop` would block. The other
-   choice keeps the re-sync and protects `develop` only against deletion and force push, which leaves
-   direct pushes open and keeps the repeated test runs.
-2. **GitHub Pro.** Rulesets and branch protection return HTTP 403 on private repos on the current
-   plan. Recommended: upgrade if the private deployed repos (`medicarepro-crm-mcp-server`, and
-   `legacy-benefits-mn` when it comes back) should have the same hard lock as the public ones.
-   Without it they get a failing check that cannot block a merge, plus the Claude Code hook. The
-   price was not confirmed from an official page.
-3. **GitHub environments.** Recommended: not now. Once the AWS keys leave the vault CI reads
-   (finding S1), environments add little for a single owner, and they change every OIDC subject,
-   which needs a careful three-step rollout (finding B4). Revisit if a second person gets push access.
-4. **Prompts from Claude Code.** `pr-size-guard.sh` asks the owner on every PR under 400 lines, and
-   at least 9 of the last 15 merged PRs were under 400 by raw line count (the hook also leaves out
-   docs, so its own count is higher). Recommended: stop asking on `develop` to `main` PRs,
-   and turn the under-400 prompt into a note in the reply, so merges run without a prompt.
-5. **Which file holds process rules.** Global rule 1 says a project `CLAUDE.md` holds repo facts
-   only, yet `mccor-labs/CLAUDE.md` has a Process section that conflicts with the global rules on
-   five points (finding C5). Recommended: move the branch flow into the global rules and hooks, keyed
-   on one signal (the repo has `origin/develop`), and cut the conflicting lines from the project file.
+1. **`develop` is strict, and the re-sync is dropped.** `develop` gets a ruleset that requires a
+   pull request and one required check. Nothing is pushed back to `develop` after a release: the
+   re-sync was never needed (finding M1).
+2. **No GitHub Pro.** Rulesets return HTTP 403 on private repos on the Free plan, so the private
+   deployed repos get the workflow check, which shows red but cannot block a merge, plus the Claude
+   Code hook. The public repos get the full lock.
+3. **No GitHub environments for now.** Once finding S1 is fixed,
+   environments add little for a single owner, and they change the branch line in the token GitHub
+   hands AWS, so every role trust would need rewriting (finding B4). Revisit if a second person gets
+   push access.
+4. **No prompts about PR size, and bigger batches.** `pr-size-guard.sh` notes the size of a small PR
+   and never asks. The global rules now say to fix defects met during the work on the same branch,
+   keep committing to the open branch, and ship only when the owner says so. The reason to batch is
+   waiting time, not money: Actions is free on the four public repos, the three private repos used
+   about 64 of 2,000 free minutes in December, and one full cycle here takes about 26 minutes.
+5. **Process rules live in the global setup.** The branch model is read from the repo (it has
+   `origin/develop` or it does not), `git-guard.sh` enforces it, `/merge-to-main` runs it, and a
+   project `CLAUDE.md` holds repo facts only. `mccor-labs/CLAUDE.md` lost its Process, Deployment
+   and Communication sections.
 
 ## The model
 
@@ -83,13 +79,13 @@ only person with push access.
 
 ### Security
 
-| Id  | Finding                                                                                                                                                                                                                                                                                                                                                           | Verdict   | Severity             | Fix                                                                                                                                                                                            | Fix check                                                                                                                                                                                                                                             |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1  | The 1Password items that CI reads with `OP_SERVICE_ACCOUNT_TOKEN` also hold a long-lived AWS access key for an account-admin user (`app.env:1,3`, `app.dev.env:1,3`). 1Password limits a service account by vault, not by item, so that one GitHub secret reaches keys that skip every branch lock below. The service account's vault list was not read directly. | Confirmed | High                 | Move the two AWS fields to an item in a vault the service account cannot read, point lines 1 and 3 of both env files at it, then rotate the key.                                               | CI never reads those lines: `deploy.yml:104,168,265` filter to `NEXT_PUBLIC_`, `DOMAIN_NAME` and `TF_VAR_` lines. The laptop scripts read them as the signed-in user. `scripts/app-env.test.sh` still passes when both files hold the same reference. |
-| S2  | `OP_SERVICE_ACCOUNT_TOKEN` is a repo-level secret, so a workflow on any branch in this repo can read it. Fork and Dependabot runs cannot.                                                                                                                                                                                                                         | Confirmed | Medium, low after S1 | Accept after S1 (decision 3).                                                                                                                                                                  | Hard fix is GitHub environments with branch rules, which changes the OIDC subjects (B4).                                                                                                                                                              |
-| S3  | The dev publish role `mccorlabs-dev-github-deploy` trusts every branch (`infra/main.tf:33`, `StringLike refs/heads/*`), in code, in a test and live. It is left over from the old "any branch deploys dev" design. It can only write the dev site bucket and invalidate the dev distribution, and no current workflow lets another branch reach it.               | Confirmed | Low                  | Change the dev side to `StringEquals refs/heads/develop`, with the test at `infra/tests/evals.tftest.hcl:213-218` and the text at `infra/variables.tf:18` and `infra/bootstrap/outputs.tf:12`. | The last five dev deploys all presented exactly `refs/heads/develop`. The change is an in-place update, so the destroy guard passes.                                                                                                                  |
-| S4  | Both CI Terraform roles are account admin in one AWS account, so a run on `develop` can change prod. The README already records this as accepted.                                                                                                                                                                                                                 | Confirmed | Low                  | Keep the accepted trade-off. Optional: an inline Deny on the dev role for the prod state key and the prod roles, which stops mistakes and not an attacker.                                     | Real separation needs a second AWS account for dev. The account is already an Organization of one, so that path exists.                                                                                                                               |
-| S5  | Secret scanning, push protection and Dependabot alerts are off on a public repo.                                                                                                                                                                                                                                                                                  | Confirmed | Low                  | Turn on secret scanning, push protection and Dependabot alerts. Leave Dependabot security updates off.                                                                                         | Security updates always target the default branch, so they would open PRs into `main` that the branch check blocks. Alerts alone open no PRs.                                                                                                         |
+| Id  | Finding                                                                                                                                                                                                                                                                                                                                             | Verdict   | Severity             | Fix                                                                                                                                                                                            | Fix check                                                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | A long-lived cloud credential sits where the CI secret can reach it. Detail was given to the owner in chat, because this repo is public.                                                                                                                                                                                                            | Confirmed | High                 | T1.                                                                                                                                                                                            | CI does not use that credential, so deploys are unaffected by the fix.                                                                        |
+| S2  | `OP_SERVICE_ACCOUNT_TOKEN` is a repo-level secret, so a workflow on any branch in this repo can read it. Fork and Dependabot runs cannot.                                                                                                                                                                                                           | Confirmed | Medium, low after S1 | Accept after S1 (decision 3).                                                                                                                                                                  | Hard fix is GitHub environments with branch rules, which changes the OIDC subjects (B4).                                                      |
+| S3  | The dev publish role `mccorlabs-dev-github-deploy` trusts every branch (`infra/main.tf:33`, `StringLike refs/heads/*`), in code, in a test and live. It is left over from the old "any branch deploys dev" design. It can only write the dev site bucket and invalidate the dev distribution, and no current workflow lets another branch reach it. | Confirmed | Low                  | Change the dev side to `StringEquals refs/heads/develop`, with the test at `infra/tests/evals.tftest.hcl:213-218` and the text at `infra/variables.tf:18` and `infra/bootstrap/outputs.tf:12`. | The last five dev deploys all presented exactly `refs/heads/develop`. The change is an in-place update, so the destroy guard passes.          |
+| S4  | Both CI Terraform roles are account admin in one AWS account, so a run on `develop` can change prod. The README already records this as accepted.                                                                                                                                                                                                   | Confirmed | Low                  | Keep the accepted trade-off. Optional: an inline Deny on the dev role for the prod state key and the prod roles, which stops mistakes and not an attacker.                                     | Real separation needs a second AWS account for dev. The account is already an Organization of one, so that path exists.                       |
+| S5  | Secret scanning, push protection and Dependabot alerts are off on a public repo.                                                                                                                                                                                                                                                                    | Confirmed | Low                  | Turn on secret scanning, push protection and Dependabot alerts. Leave Dependabot security updates off.                                                                                         | Security updates always target the default branch, so they would open PRs into `main` that the branch check blocks. Alerts alone open no PRs. |
 
 ### GitHub rules and settings
 
@@ -204,7 +200,7 @@ ruleset that requires a check no workflow reports blocks every merge.
 
 - Terraform roles stay in a small bootstrap root, trusted by exact branch (`StringEquals`).
 - The publish role is trusted by exact branch too (S3).
-- No long-lived AWS keys in any vault CI can read (S1).
+- No long-lived cloud credential where a CI secret can reach it (S1).
 - Copying the immutable subject setting to another repo changes that repo's token subject, so its
   role trust must be written for that form first.
 
@@ -232,15 +228,15 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
 
 ### Per-repo rollout
 
-| Repo                         | Host                    | Visibility | Today                                                   | Needed                                                     |
-| ---------------------------- | ----------------------- | ---------- | ------------------------------------------------------- | ---------------------------------------------------------- |
-| `mccor-labs`                 | AWS                     | public     | develop flow, half locked                               | T1 to T6                                                   |
-| `sleeper-mcp-server`         | Cloudflare              | public     | any branch deploys dev                                  | T7, first                                                  |
-| `mndex-mcp-server`           | Cloudflare              | public     | any branch deploys dev                                  | T7                                                         |
-| `lit-and-found`              | Cloudflare and Supabase | public     | any branch deploys dev and runs dev database migrations | T7; the trigger change also limits migrations to `develop` |
-| `medicarepro-crm-mcp-server` | Cloudflare              | private    | any branch deploys dev                                  | T7; rulesets need decision 2                               |
-| `legacy-benefits-group`      | AWS                     | private    | stack torn down; has triggers, no enforcement           | T8, when revived                                           |
-| `ourfamilywizard-mcp-server` | Cloudflare              | private    | manual deploy on purpose                                | none                                                       |
+| Repo                         | Host                    | Visibility | Today                                                   | Needed                                                          |
+| ---------------------------- | ----------------------- | ---------- | ------------------------------------------------------- | --------------------------------------------------------------- |
+| `mccor-labs`                 | AWS                     | public     | develop flow, half locked                               | T1 to T6                                                        |
+| `sleeper-mcp-server`         | Cloudflare              | public     | any branch deploys dev                                  | T7, first                                                       |
+| `mndex-mcp-server`           | Cloudflare              | public     | any branch deploys dev                                  | T7                                                              |
+| `lit-and-found`              | Cloudflare and Supabase | public     | any branch deploys dev and runs dev database migrations | T7; the trigger change also limits migrations to `develop`      |
+| `medicarepro-crm-mcp-server` | Cloudflare              | private    | any branch deploys dev                                  | T7; no ruleset on the Free plan, so the check and the hook only |
+| `legacy-benefits-group`      | AWS                     | private    | stack torn down; has triggers, no enforcement           | T8, when revived                                                |
+| `ourfamilywizard-mcp-server` | Cloudflare              | private    | manual deploy on purpose                                | none                                                            |
 
 ## Approaches
 
@@ -255,38 +251,38 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
 
 ## Tasks
 
-- T1. Remove the admin AWS keys from the vault CI reads (S1). Needs the owner in 1Password.
-  - ST1. Owner creates the item in a vault the service account cannot read.
-  - ST2. Point lines 1 and 3 of `app.env` and `app.dev.env` at it; run `scripts/app-env.test.sh`.
-  - ST3. Owner rotates the key; run one laptop plan to prove the new reference.
-- T2. Add the `gate` job and move path filters into job conditions (G4, R2).
-  - ST1. `ci.yml`: drop `paths-ignore` from the PR trigger; add a changed-paths job.
-  - ST2. Fold Terraform validate behind the same changed-paths job.
-  - ST3. `gate` with `always()` that fails unless each needed job passed or was skipped on purpose.
-  - ST4. Prove on a docs-only PR and an infra-only PR that `gate` reports.
-- T3. Settings as code (G1, G2, G3, G6, G8).
-  - ST1. `gh-repo-settings` in `dotfiles`, with tests and `--check`.
-  - ST2. Export the live ruleset to `.github/settings/`; target `refs/heads/main`.
-  - ST3. Add `ruleset-develop.json`; apply after T2 is on `develop`.
-  - ST4. `gh-new-repo` calls the script.
-- T4. Run tests once (R2, R3, C3). Only after T3 ST3 is live.
-  - ST1. Remove the `ci` job from `deploy.yml`; limit `ci.yml` and `terraform.yml` to PRs into `develop`.
-  - ST2. Private queue name for non-deploy branches.
-  - ST3. Harden `branch-flow.yml` (G5).
-- T5. Tighten AWS trust (S3, D2), with its test and text.
-- T6. Claude Code (C1, C2, C3, C4, C6, C5), in `dotfiles`, each hook change with its tests.
-  - ST1. `git-guard.sh`: push, `gh pr edit`, `--admin`, branch start point.
-  - ST2. `/merge-to-main`: drop step 18 and the local end-to-end run.
-  - ST3. `pr-size-guard.sh` per decision 4.
-  - ST4. `/tidy` and the session-start base.
-  - ST5. `mccor-labs/CLAUDE.md` per decision 5.
-- T7. Cloudflare repos, `sleeper-mcp-server` first, then the others one at a time.
-  - ST1. Trigger change, `develop` branch, `branch-flow.yml`, Dependabot target, manual-run guard.
-  - ST2. Settings files and `gh-repo-settings`.
-  - ST3. Docs in that repo; `~/repos/CLAUDE.md` CI bullet after the first one (C7).
-- T8. `legacy-benefits-group`, only when the site is revived: turn off delete-on-merge, add the test
-  job before deploy, fix the redeploy checkout, copy `branch-flow.yml` and the Dependabot target.
-- T9. README: environments section, hotfix note, the way out of a stuck ruleset, security settings (S5).
+- [ ] T1. Move the credential named in S1 out of reach of the CI secret. Needs the owner in 1Password.
+  - [ ] ST1. Owner creates the item in a vault the service account cannot read.
+  - [ ] ST2. Point the two env files at it; run `scripts/app-env.test.sh`.
+  - [ ] ST3. Owner rotates the key; run one laptop plan to prove the new reference.
+- [ ] T2. Add the `gate` job and move path filters into job conditions (G4, R2).
+  - [ ] ST1. `ci.yml`: drop `paths-ignore` from the PR trigger; add a changed-paths job.
+  - [ ] ST2. Fold Terraform validate behind the same changed-paths job.
+  - [ ] ST3. `gate` with `always()` that fails unless each needed job passed or was skipped on purpose.
+  - [ ] ST4. Prove on a docs-only PR and an infra-only PR that `gate` reports.
+- [ ] T3. Settings as code (G1, G2, G3, G6, G8).
+  - [ ] ST1. `gh-repo-settings` in `dotfiles`, with tests and `--check`.
+  - [ ] ST2. Export the live ruleset to `.github/settings/`; target `refs/heads/main`.
+  - [ ] ST3. Add `ruleset-develop.json`; apply after T2 is on `develop`.
+  - [ ] ST4. `gh-new-repo` calls the script.
+- [ ] T4. Run tests once (R2, R3, C3). Only after T3 ST3 is live.
+  - [ ] ST1. Remove the `ci` job from `deploy.yml`; limit `ci.yml` and `terraform.yml` to PRs into `develop`.
+  - [ ] ST2. Private queue name for non-deploy branches.
+  - [ ] ST3. Harden `branch-flow.yml` (G5).
+- [ ] T5. Tighten AWS trust (S3, D2), with its test and text.
+- [ ] T6. Claude Code (C1, C2, C3, C4, C6, C5), in `dotfiles`, each hook change with its tests.
+  - [ ] ST1. `git-guard.sh`: push, commit on a long-lived branch, branch start point, `gh pr edit`, `--admin`, `gh api` merges.
+  - [ ] ST2. `/merge-to-main`: no re-sync, fix and continue, batch sweep, release pinned to the checked commit.
+  - [ ] ST3. `pr-size-guard.sh` per decision 4.
+  - [ ] ST4. `/tidy` and the session-start base.
+  - [ ] ST5. Global rules 4, 7, 8, 9 and 13, and `mccor-labs/CLAUDE.md` per decision 5.
+- [ ] T7. Cloudflare repos, `sleeper-mcp-server` first, then the others one at a time.
+  - [ ] ST1. Trigger change, `develop` branch, `branch-flow.yml`, Dependabot target, manual-run guard.
+  - [ ] ST2. Settings files and `gh-repo-settings`.
+  - [ ] ST3. Docs in that repo; `~/repos/CLAUDE.md` CI bullet after the first one (C7).
+- [ ] T8. `legacy-benefits-group`, only when the site is revived: turn off delete-on-merge, add the test
+      job before deploy, fix the redeploy checkout, copy `branch-flow.yml` and the Dependabot target.
+- [ ] T9. README: environments section, hotfix note, the way out of a stuck ruleset, security settings (S5).
 
 ## Rulings
 

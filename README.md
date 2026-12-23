@@ -136,7 +136,7 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   1. Cut a feature branch from `develop` and open its PR against `develop`. Pushing a feature branch deploys nothing.
   2. Merging into `develop` deploys dev.
   3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
-  4. Fast-forward `develop` to `main` (`git push origin origin/main:develop`), so the two branches hold the same history and the next round starts without conflicts.
+  4. Nothing is pushed back to `develop`. It stays one merge commit per release behind `main`; those commits carry no changes of their own, because `main` only ever receives `develop`, so the next round cannot conflict.
 - `.github/workflows/branch-flow.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The ruleset "main: develop only, merge commits" (repo Settings → Rules) enforces this on GitHub, with no bypass: `main` changes only through a PR, the branch-flow check must pass, the only merge method is a merge commit, and `main` cannot be force-pushed or deleted.
 - The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.

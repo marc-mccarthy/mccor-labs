@@ -271,11 +271,13 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
   - [ ] ST3. Harden `branch-flow.yml` (G5).
 - [ ] T5. Tighten AWS trust (S3, D2), with its test and text.
 - [ ] T6. Claude Code (C1, C2, C3, C4, C6, C5), in `dotfiles`, each hook change with its tests.
-  - [ ] ST1. `git-guard.sh`: push, commit on a long-lived branch, branch start point, `gh pr edit`, `--admin`, `gh api` merges.
-  - [ ] ST2. `/merge-to-main`: no re-sync, fix and continue, batch sweep, release pinned to the checked commit.
-  - [ ] ST3. `pr-size-guard.sh` per decision 4.
-  - [ ] ST4. `/tidy` and the session-start base.
-  - [ ] ST5. Global rules 4, 7, 8, 9 and 13, and `mccor-labs/CLAUDE.md` per decision 5.
+  - [x] ST1. `git-guard.sh`: direct push, commit on `main` or `develop`, branch start point, `--admin`.
+  - [x] ST2. `/merge-to-main`: no re-sync, fix and continue, batch sweep, release pinned to the checked commit.
+  - [x] ST3. `pr-size-guard.sh` per decision 4.
+  - [x] ST4. `/tidy` and the session-start base.
+  - [x] ST5. Global rules 4, 7, 8, 9 and 13, and `mccor-labs/CLAUDE.md` per decision 5.
+  - [ ] ST6. `git-guard.sh`: `gh pr edit --base main` and `gh api` merge calls, the two bypasses still open.
+  - [ ] ST7. `gh-new-repo` defaults (finding G2), and the `CLAUDE.md` files of the other repos when each moves.
 - [ ] T7. Cloudflare repos, `sleeper-mcp-server` first, then the others one at a time.
   - [ ] ST1. Trigger change, `develop` branch, `branch-flow.yml`, Dependabot target, manual-run guard.
   - [ ] ST2. Settings files and `gh-repo-settings`.

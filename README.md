@@ -76,8 +76,10 @@ account on the **Paid** plan (the Free plan closes the account after six months)
 ### 1. AWS access keys
 
 `deploy.sh` takes AWS credentials only from 1Password, never from AWS profiles.
-`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION` in `app.env` point at the
-`McCor Labs` item in the `McCor Labs` vault (fields of the same names). Any `AWS_PROFILE` in
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in `app.env` and `app.dev.env` point at the
+`AWS Admin Access Key` item in the `Secrets` vault, which no CI token can read; CI signs in to AWS
+through its own roles and never uses these keys. `AWS_REGION` points at the `McCor Labs` item in
+the `McCor Labs` vault. Any `AWS_PROFILE` in
 your shell is ignored. For commands you run by hand, define `r`. Run `op signin`, then check:
 
 ```bash

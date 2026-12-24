@@ -25,6 +25,16 @@ their code is the reference (map under "Live lab plan").
 - M4 goes to whichever lead is free.
 - Make no product or copy decisions. Items under "Owner only" are out of scope for agents.
 
+## Pipeline and tooling follow-ups (added 2026-12-24)
+
+- Require the `gate` check on `develop`: no ruleset targets `develop` yet (`gh api repos/marc-mccarthy/mccor-labs/rulesets` lists only `main: develop only, merge commits`), so nothing blocks a merge whose tests failed. Needs: the owner's OK to add the ruleset once `.github/workflows/ci.yml` has run on a pull request.
+- Prove the single `ci.yml` on GitHub: it has never run there, and `actionlint` is not installed, so it was only parsed as YAML. Needs: a pull request into `develop`, then a docs-only one, to see `gate` report both times.
+- First prod deploy on Node 26 and AWS provider 6.75.0: the four Lambdas move to `nodejs26.x` (`infra/modules/lab_api/*.tf`) and the root lock moved from 6.66.0. Only `terraform validate` and `terraform test` ran. Needs: the owner to read the plan in the deploy run before it applies.
+- Full mutation run: `pnpm test:mutate` has only been proven on one file per package (`app/api/src/lib/ulid.ts` 92.59%, `app/web/src/lib/cn.ts` 83.33%). Needs: nothing; run it and kill the survivors.
+- Test gaps Stryker found: `app/api/src/lib/ulid.ts:12` (`time < 0` to `false` survives) and `:18` (`time / 32` to `time * 32` survives); `app/web/src/lib/cn.ts:8` (`'hero'` and `'hero-lg'` to `""` survive). Needs: nothing; add the tests.
+- `LAB_LIVE` field ids: the new hidden field in `McCor Labs Prod` and `McCor Labs Dev` has a generated id, not `LAB_LIVE` like the other fields (`op item get "McCor Labs Dev" --format json`). References by name work. Needs: the owner's call on whether to recreate it with a matching id.
+- `scripts/changed-paths.sh:2`: removing `set -euo pipefail` survives mutation, because the script has no failing command to trip it. Needs: nothing.
+
 ## M2 Site fixes (Lead B)
 
 - SEO: `alternates.canonical` per page, `openGraph.url`, `og:locale` `en_US`, Organization or

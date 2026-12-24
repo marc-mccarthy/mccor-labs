@@ -8,7 +8,8 @@
     "eval": "esbuild evals/src/cli.ts --bundle --platform=node --format=esm --target=node24 --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/eval.mjs && node dist/eval.mjs",
     "lint": "eslint .",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "test:mutate": "stryker run"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1147.0",
@@ -18,6 +19,8 @@
     "@aws-sdk/lib-dynamodb": "^3.1147.0"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^22.20.4",
     "aws-sdk-client-mock": "^4.1.0",
     "esbuild": "0.28.2",

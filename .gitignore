@@ -21,6 +21,8 @@ test-results/
 playwright-report/
 lighthouse-report/
 .playwright/
+.stryker-tmp/
+reports/mutation/
 
 .env.local
 .claude/settings.local.json

@@ -10,13 +10,12 @@ describe('Footer', () => {
     ).toBeInTheDocument()
   })
 
-  it('says McCor Labs and the current domain are operated by the LLC', () => {
+  it('says the current domain is operated by the LLC and names no other trading name', () => {
     render(<Footer />)
     expect(
-      screen.getByText(
-        /McCor Labs and mccorlabs\.com are operated by McCarthy Labs LLC\./,
-      ),
+      screen.getByText(/mccorlabs\.com is operated by McCarthy Labs LLC\./),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/McCor Labs/)).not.toBeInTheDocument()
   })
 
   it('shows the business phone as a call link', () => {

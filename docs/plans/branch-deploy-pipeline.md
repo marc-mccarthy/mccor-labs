@@ -251,10 +251,11 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
 
 ## Tasks
 
-- [ ] T1. Move the credential named in S1 out of reach of the CI secret. Needs the owner in 1Password.
-  - [ ] ST1. Owner creates the item in a vault the service account cannot read.
-  - [ ] ST2. Point the two env files at it; run `scripts/app-env.test.sh`.
-  - [ ] ST3. Owner rotates the key; run one laptop plan to prove the new reference.
+- [ ] T1. Move the credential named in S1 out of reach of the CI secret.
+  - [x] ST1. New item in a vault no repo CI token can read.
+  - [x] ST2. The env files here and in `legacy-benefits-group` point at it; `scripts/app-env.test.sh` passes.
+  - [ ] ST3. After this branch and the legacy branch are on `main`: delete the old fields from the four old items. Before that, laptop runs from `main` and `develop` still read them.
+  - [ ] ST4. Owner's call: rotate the key. It was not rotated, because the places that use it outside these two repos are not all known.
 - [ ] T2. Add the `gate` job and move path filters into job conditions (G4, R2).
   - [ ] ST1. `ci.yml`: drop `paths-ignore` from the PR trigger; add a changed-paths job.
   - [ ] ST2. Fold Terraform validate behind the same changed-paths job.
@@ -276,12 +277,13 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
   - [x] ST3. `pr-size-guard.sh` per decision 4.
   - [x] ST4. `/tidy` and the session-start base.
   - [x] ST5. Global rules 4, 7, 8, 9 and 13, and `mccor-labs/CLAUDE.md` per decision 5.
-  - [ ] ST6. `git-guard.sh`: `gh pr edit --base main` and `gh api` merge calls, the two bypasses still open.
-  - [ ] ST7. `gh-new-repo` defaults (finding G2), and the `CLAUDE.md` files of the other repos when each moves.
+  - [x] ST6. `git-guard.sh`: `gh pr edit --base main` and `gh api` merge calls.
+  - [x] ST7. `gh-new-repo` allows merge commits and keeps merged branches.
+  - [x] ST8. `wrapup-guard.sh`: a turn that committed without the wrap-up line is sent back once.
 - [ ] T7. Cloudflare repos, `sleeper-mcp-server` first, then the others one at a time.
-  - [ ] ST1. Trigger change, `develop` branch, `branch-flow.yml`, Dependabot target, manual-run guard.
-  - [ ] ST2. Settings files and `gh-repo-settings`.
-  - [ ] ST3. Docs in that repo; `~/repos/CLAUDE.md` CI bullet after the first one (C7).
+  - [x] ST1. Trigger change, `branch-flow.yml`, Dependabot target, manual-run guard and docs, committed on a local `ci/develop-flow` branch in `sleeper-mcp-server`, `mndex-mcp-server`, `lit-and-found` and `medicarepro-crm-mcp-server`.
+  - [ ] ST2. Ship each branch, then create `develop` from `main` on the remote (`git push origin origin/main:refs/heads/develop`). Until then the repo has no `develop`, so nothing deploys dev.
+  - [ ] ST3. Rulesets on the three public ones with `gh-repo-settings` (T3).
 - [ ] T8. `legacy-benefits-group`, only when the site is revived: turn off delete-on-merge, add the test
       job before deploy, fix the redeploy checkout, copy `branch-flow.yml` and the Dependabot target.
 - [ ] T9. README: environments section, hotfix note, the way out of a stuck ruleset, security settings (S5).

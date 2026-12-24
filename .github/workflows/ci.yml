@@ -64,7 +64,7 @@ jobs:
             *) base="" ;;
           esac
           if [ -n "$base" ] && git fetch --no-tags --depth=1 origin "$base" 2>/dev/null; then
-            git diff --name-only FETCH_HEAD HEAD | bash scripts/changed-paths.sh >>"$GITHUB_OUTPUT"
+            git diff --name-only --no-renames FETCH_HEAD HEAD | bash scripts/changed-paths.sh >>"$GITHUB_OUTPUT"
           else
             printf 'code=true\ninfra=true\n' >>"$GITHUB_OUTPUT"
           fi

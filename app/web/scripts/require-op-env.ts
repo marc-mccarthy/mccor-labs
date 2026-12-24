@@ -5,7 +5,7 @@ const MARKER = 'DOMAIN_NAME'
 export function opEnvError(env: Record<string, string | undefined>): string | null {
   if (MARKER in env) return null
   return [
-    'The 1Password settings from app.env are not loaded, so the site would run without',
+    'The 1Password settings from app.prod.env are not loaded, so the site would run without',
     'its booking link and other settings. Start the dev server from the repo root:',
     '',
     '  pnpm dev',

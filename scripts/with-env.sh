@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(dirname "$0")/.."
 
 case "${APP_ENV:-prod}" in
-  prod) settings="$root/app.env" ;;
+  prod) settings="$root/app.prod.env" ;;
   dev) settings="$root/app.dev.env" ;;
   *)
     echo "APP_ENV must be prod or dev, not $APP_ENV" >&2

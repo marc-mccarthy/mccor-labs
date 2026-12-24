@@ -252,7 +252,7 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
           path: src
           sparse-checkout: |
-            app.env
+            app.prod.env
             app.dev.env
           sparse-checkout-cone-mode: false
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50

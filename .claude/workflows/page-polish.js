@@ -41,7 +41,7 @@ Hard rules for every proposal and every file you write:
 - app/web/tests/e2e/budgets.spec.ts and a11y.spec.ts must keep passing.
 - Owner chose ambition "bold showcase": shader/WebGL and scroll choreography are welcome when they earn their cost.
 - New npm deps allowed only when justified; each is flagged for owner approval, never installed.
-- Do not edit or run git. Do not touch app.env, pw.json, AGENTS.md or docs/plans/should-this-be-ai-*.
+- Do not edit or run git. Do not touch app.prod.env, pw.json, AGENTS.md or docs/plans/should-this-be-ai-*.
 - Another session owns contact backend. Contact UI (app/web/src/components/contact/*) must keep markup, roles and test behaviour in ContactForm.test.tsx stable.`
 
 const CAPTURE_SCHEMA = {

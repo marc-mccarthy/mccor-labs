@@ -85,7 +85,7 @@ variable "ALERT_EMAIL" {
 
   validation {
     condition     = length(var.ALERT_EMAIL) > 0
-    error_message = "alert_email is blank. Fill in its field in the 1Password item that app.env points at."
+    error_message = "alert_email is blank. Fill in its field in the 1Password item that app.prod.env points at."
   }
 }
 

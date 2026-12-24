@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { opEnvError } from './require-op-env'
 
 describe('opEnvError', () => {
-  it('passes when op run defined the app.env settings', () => {
+  it('passes when op run defined the app.prod.env settings', () => {
     expect(opEnvError({ DOMAIN_NAME: 'mccorlabs.com' })).toBeNull()
   })
 

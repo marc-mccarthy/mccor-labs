@@ -8,7 +8,7 @@ on:
       - 'scripts/resolve-env*'
       - 'scripts/with-env*'
       - 'scripts/app-env*'
-      - 'app.env'
+      - 'app.prod.env'
       - 'app.dev.env'
       - '.github/workflows/deploy.yml'
       - 'app/api/package.json'

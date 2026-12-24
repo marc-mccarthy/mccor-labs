@@ -120,7 +120,7 @@ T31: the owner approved the privacy wording as written on 2026-12-09. T34 on 202
 case 11.19 USD a month; November was 48.90 USD, 40.50 of it an RDS instance that ran Nov 1-23 and is
 gone; December runs about 10.50 USD a month, so 10.50 + 11.19 + 1.80 = 23.49 is under the 25 USD
 budget, and the owner raised `brake_usd` from 22 to 24 so a worst-case month does not trip the
-brake; the brake action is `STANDBY`, `APPLY_IAM_POLICY`, `AUTOMATIC`. T35: `app.env` sets
+brake; the brake action is `STANDBY`, `APPLY_IAM_POLICY`, `AUTOMATIC`. T35: `app.prod.env` sets
 `NEXT_PUBLIC_LAB_LIVE=1`; the kill flag is turned on after that deploy. Added beyond the plan on
 the owner's call (2026-12-09): `RecordedArgue.tsx` shows the recorded argue run next to
 `RecordedRace`, and `alarms.tf` alarms the lab Function URL on 5xx like contact and feedback (a 503
@@ -603,7 +603,7 @@ Source: the phase 0 code on main (the phase 0 plan is shipped and deleted; read 
 - [ ] **Step 1: list the model and profile**
 
 ```bash
-r() { op run --env-file=app.env -- env -u AWS_PROFILE "$@"; }
+r() { op run --env-file=app.prod.env -- env -u AWS_PROFILE "$@"; }
 r aws bedrock list-foundation-models --region us-east-1 --by-provider amazon --query "modelSummaries[?modelId=='amazon.nova-2-lite-v1:0'].[modelId,modelLifecycle.status,inferenceTypesSupported]" --output json
 r aws bedrock list-inference-profiles --region us-east-1 --type-equals SYSTEM_DEFINED --query "inferenceProfileSummaries[?inferenceProfileId=='us.amazon.nova-2-lite-v1:0'].[inferenceProfileArn,models[].modelArn]" --output json
 ```
@@ -1442,11 +1442,11 @@ git commit -m "feat(api): add owner-run script that records race and argue trace
 **Files:** Create (by script) `app/web/src/content/lab/traces/race-recorded.json`, `app/web/src/content/lab/traces/argue-recorded.json`.
 **Interfaces:** Produces the two committed traces consumed by P2-T12, P2-T21 and P2-T29.
 
-- [ ] **Step 1: run** (admin keys from `app.env`, one real call each; cost under 0.01 USD)
+- [ ] **Step 1: run** (admin keys from `app.prod.env`, one real call each; cost under 0.01 USD)
 
 ```bash
 pnpm -F api exec esbuild scripts/record-trace.ts --bundle --platform=node --format=esm "--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);" --outfile=.record-trace.mjs --log-level=warning
-op run --env-file=app.env -- env -u AWS_PROFILE node app/api/.record-trace.mjs
+op run --env-file=app.prod.env -- env -u AWS_PROFILE node app/api/.record-trace.mjs
 rm app/api/.record-trace.mjs
 ```
 
@@ -2437,7 +2437,7 @@ Expected: `labMonthlyUsd` about 11.19.
 - [ ] **Step 2: everything else in the account, last full month**
 
 ```bash
-r() { op run --env-file=app.env -- env -u AWS_PROFILE "$@"; }
+r() { op run --env-file=app.prod.env -- env -u AWS_PROFILE "$@"; }
 r aws ce get-cost-and-usage --time-period Start=2026-09-01,End=2026-10-01 --granularity MONTHLY --metrics UnblendedCost --query "ResultsByTime[0].Total.UnblendedCost.Amount" --output text
 ```
 
@@ -2457,9 +2457,9 @@ Commit: none. Record the three numbers in the PR description.
 
 #### P2-T35 OWNER: go live
 
-**Files:** `app.env` (add `NEXT_PUBLIC_LAB_LIVE=1`), only after P2-T31 and P2-T34 pass.
+**Files:** `app.prod.env` (add `NEXT_PUBLIC_LAB_LIVE=1`), only after P2-T31 and P2-T34 pass.
 
-- [ ] **Step 1:** add the line `NEXT_PUBLIC_LAB_LIVE=1` to `app.env` and commit `git add app.env` with `feat(lab): turn on the live lab controls`.
+- [ ] **Step 1:** add the line `NEXT_PUBLIC_LAB_LIVE=1` to `app.prod.env` and commit `git add app.prod.env` with `feat(lab): turn on the live lab controls`.
 - [ ] **Step 2:** push, open the PR, merge after CI is green; the deploy workflow builds `app/api` zips, plans (the plan-guard must show creates only for the lab resources), applies and syncs.
 - [ ] **Step 3: smoke with the flag still off**
 
@@ -2474,7 +2474,7 @@ Expected: `{"mode":"recorded","reason":"off"}`.
 - [ ] **Step 4: turn on and smoke one live run**
 
 ```bash
-r() { op run --env-file=app.env -- env -u AWS_PROFILE "$@"; }
+r() { op run --env-file=app.prod.env -- env -u AWS_PROFILE "$@"; }
 r aws ssm put-parameter --name /mccorlabs/labs/should-this-be-ai/enabled --value true --overwrite --region us-east-1
 ```
 

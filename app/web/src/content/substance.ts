@@ -98,7 +98,7 @@ export const terminalSamples: Readonly<Record<string, readonly TerminalSampleLin
   'static-export-build': [
     {
       kind: 'command',
-      text: 'op run --env-file=app.env -- pnpm -F web build',
+      text: 'op run --env-file=app.prod.env -- pnpm -F web build',
     },
     { kind: 'output', text: '▲ Next.js 16.3.6 (Turbopack)' },
     { kind: 'output', text: 'Route (app)' },

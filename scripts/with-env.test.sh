@@ -27,10 +27,10 @@ fail() {
 }
 
 out=$(run APP_ENV=)
-[ "$(cat "$tmp/file")" = app.env ] || fail "no APP_ENV must read app.env"
+[ "$(cat "$tmp/file")" = app.prod.env ] || fail "no APP_ENV must read app.prod.env"
 
 out=$(run APP_ENV=prod)
-[ "$(cat "$tmp/file")" = app.env ] || fail "APP_ENV=prod must read app.env"
+[ "$(cat "$tmp/file")" = app.prod.env ] || fail "APP_ENV=prod must read app.prod.env"
 
 out=$(run APP_ENV=dev)
 [ "$(cat "$tmp/file")" = app.dev.env ] || fail "APP_ENV=dev must read app.dev.env"

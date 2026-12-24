@@ -1,6 +1,6 @@
-# Open work
+# TODO
 
-Created: 2026-10-17. Last update: 2026-12-15.
+Created: 2026-10-17. Last update: 2026-12-24.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -12,7 +12,7 @@ their code is the reference (map under "Live lab plan").
 
 ## How this runs
 
-- Orchestrator: `/subagent-driven docs/plans/open-work.md`, one per lead. It writes T/ST tasks for
+- Orchestrator: `/subagent-driven TODO.md`, one per lead. It writes T/ST tasks for
   review before work, keeps at most 3 subagents in flight, makes one reviewed commit per task and ends
   with a verifier team that must agree. Not combined with `mj-baton:orchestrate`: both want to lead
   with their own state file, and nothing here needs Gemini.

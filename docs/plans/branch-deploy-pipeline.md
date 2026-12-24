@@ -256,18 +256,18 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
   - [x] ST2. The env files here and in `legacy-benefits-group` point at it; `scripts/app-env.test.sh` passes.
   - [ ] ST3. After this branch and the legacy branch are on `main`: delete the old fields from the four old items. Before that, laptop runs from `main` and `develop` still read them.
   - [ ] ST4. Owner's call: rotate the key. It was not rotated, because the places that use it outside these two repos are not all known.
-- [ ] T2. Add the `gate` job and move path filters into job conditions (G4, R2).
-  - [ ] ST1. `ci.yml`: drop `paths-ignore` from the PR trigger; add a changed-paths job.
-  - [ ] ST2. Fold Terraform validate behind the same changed-paths job.
-  - [ ] ST3. `gate` with `always()` that fails unless each needed job passed or was skipped on purpose.
+- [ ] T2. Add the `gate` job and move path filters into job conditions (G4, R2). Built in commit `3f88909`, which also put the whole pipeline in one file, `.github/workflows/ci.yml`; `deploy.yml`, `terraform.yml` and `branch-flow.yml` are gone, so the findings above name files that no longer exist on this branch.
+  - [x] ST1. `ci.yml`: no workflow-level path filter; a `changes` job runs `scripts/changed-paths.sh`.
+  - [x] ST2. The `terraform` job runs only when that job reports an infra change.
+  - [x] ST3. `gate` with `always()` that fails unless each needed job passed or was skipped on purpose.
   - [ ] ST4. Prove on a docs-only PR and an infra-only PR that `gate` reports.
 - [ ] T3. Settings as code (G1, G2, G3, G6, G8).
   - [ ] ST1. `gh-repo-settings` in `dotfiles`, with tests and `--check`.
   - [ ] ST2. Export the live ruleset to `.github/settings/`; target `refs/heads/main`.
   - [ ] ST3. Add `ruleset-develop.json`; apply after T2 is on `develop`.
   - [ ] ST4. `gh-new-repo` calls the script.
-- [ ] T4. Run tests once (R2, R3, C3). Only after T3 ST3 is live.
-  - [ ] ST1. Remove the `ci` job from `deploy.yml`; limit `ci.yml` and `terraform.yml` to PRs into `develop`.
+- [ ] T4. Run tests once (R2, R3, C3).
+  - [x] ST1. The deploy chain no longer reruns the tests (commit `3f88909`). This landed before T3 ST3, out of the planned order: until the `develop` ruleset requires `gate`, nothing stops a red or unfinished pull request from merging and deploying. Apply T3 ST3 as soon as this branch's pull request reports `gate`.
   - [ ] ST2. Private queue name for non-deploy branches.
   - [ ] ST3. Harden `branch-flow.yml` (G5).
 - [ ] T5. Tighten AWS trust (S3, D2), with its test and text.

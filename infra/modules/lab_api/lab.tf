@@ -1,7 +1,7 @@
 resource "aws_lambda_function" "lab" {
   function_name                  = "${var.name}-lab"
   role                           = aws_iam_role.lab.arn
-  runtime                        = "nodejs24.x"
+  runtime                        = "nodejs26.x"
   architectures                  = ["arm64"]
   handler                        = "index.handler"
   filename                       = "${var.package_dir}/lab.zip"

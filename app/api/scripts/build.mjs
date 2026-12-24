@@ -28,7 +28,7 @@ for (const name of names) {
     outfile,
     bundle: true,
     platform: 'node',
-    target: 'node24',
+    target: 'node26',
     format: 'esm',
     minify: true,
     keepNames: true,

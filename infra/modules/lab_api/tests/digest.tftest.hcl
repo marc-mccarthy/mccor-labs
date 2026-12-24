@@ -155,8 +155,8 @@ run "digest_schedule" {
   }
 
   assert {
-    condition     = aws_lambda_function.digest.runtime == "nodejs24.x" && tolist(aws_lambda_function.digest.architectures) == tolist(["arm64"]) && aws_lambda_function.digest.handler == "index.handler"
-    error_message = "digest must be Node 24 on arm64"
+    condition     = aws_lambda_function.digest.runtime == "nodejs26.x" && tolist(aws_lambda_function.digest.architectures) == tolist(["arm64"]) && aws_lambda_function.digest.handler == "index.handler"
+    error_message = "digest must be Node 26 on arm64"
   }
 
   assert {

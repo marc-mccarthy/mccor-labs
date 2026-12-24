@@ -81,7 +81,7 @@ resource "aws_iam_role_policy" "digest" {
 resource "aws_lambda_function" "digest" {
   function_name    = "${var.name}-lab-digest"
   role             = aws_iam_role.digest.arn
-  runtime          = "nodejs24.x"
+  runtime          = "nodejs26.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
   filename         = "${var.package_dir}/digest.zip"

@@ -36,6 +36,18 @@ their code is the reference (map under "Live lab plan").
 - `scripts/changed-paths.sh:2`: removing `set -euo pipefail` survives mutation, because the script has no failing command to trip it. Needs: nothing.
 - `README.md` still reads like a template in places: `## Where this goes` (line 12) tells the reader to "put all of it in your website's git repo", `## Your real frontend` (line 228) repeats `## The website` (line 237), the intro uses `example.com` while later sections use `mccorlabs.com`, and `## Layout` (line 18) is a file tour. Needs: the owner's OK to delete those sections and name the real domain.
 
+## Domain and store setup (added 2026-12-24)
+
+Owner's ruling 2026-12-24: `mccorlabs.com` stays the one working domain (site, mail, app hosts), app
+ids are `com.mccorlabs.<app>`, and the Apple developer name will be "McCarthy Labs". The store
+accounts are planned for mid-January 2027.
+
+- D-U-N-S number for McCarthy Labs LLC: none yet, and Apple and Google both require it for a company account; Google says it can take up to 30 days (support.google.com/googleplay/android-developer/answer/10841920). Needs: the owner requests it from Dun & Bradstreet.
+- `mccarthylabs.ai` is unregistered (`whois mccarthylabs.ai`: "Domain not found") and another firm of the same name could take it. Needs: the owner's yes or no on buying it as a redirect (80 USD a year at Cloudflare, two-year minimum).
+- Apple developer name "McCarthy Labs": Apple allows a name other than the legal one only if it is a registered trade name, and fixes it at the first app (developer.apple.com/help/app-store-connect/create-an-app-record/set-your-developer-name). Needs: the owner asks the Minnesota Secretary of State whether dropping "LLC" needs an assumed-name certificate.
+- App-link files: `curl -s -o /dev/null -w '%{http_code}' https://mccorlabs.com/.well-known/assetlinks.json` gives 404 and no `apple-app-site-association` exists in `app/web/public`. Needs: nothing until an app lists the bare domain; each app's own host serves its own files.
+- WHOIS for `mccorlabs.com` hides the owner (`whois mccorlabs.com`: "WITHHELD FOR PRIVACY"); Apple checks that the domain is "associated with your organization". Needs: the owner's call on showing McCarthy Labs LLC and a business address at Namecheap.
+
 ## M2 Site fixes (Lead B)
 
 - SEO: `alternates.canonical` per page, `openGraph.url`, `og:locale` `en_US`, Organization or

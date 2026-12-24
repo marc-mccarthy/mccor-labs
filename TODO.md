@@ -34,6 +34,7 @@ their code is the reference (map under "Live lab plan").
 - Test gaps Stryker found: `app/api/src/lib/ulid.ts:12` (`time < 0` to `false` survives) and `:18` (`time / 32` to `time * 32` survives); `app/web/src/lib/cn.ts:8` (`'hero'` and `'hero-lg'` to `""` survive). Needs: nothing; add the tests.
 - `LAB_LIVE` field ids: the new hidden field in `McCor Labs Prod` and `McCor Labs Dev` has a generated id, not `LAB_LIVE` like the other fields (`op item get "McCor Labs Dev" --format json`). References by name work. Needs: the owner's call on whether to recreate it with a matching id.
 - `scripts/changed-paths.sh:2`: removing `set -euo pipefail` survives mutation, because the script has no failing command to trip it. Needs: nothing.
+- `README.md` still reads like a template in places: `## Where this goes` (line 12) tells the reader to "put all of it in your website's git repo", `## Your real frontend` (line 228) repeats `## The website` (line 237), the intro uses `example.com` while later sections use `mccorlabs.com`, and `## Layout` (line 18) is a file tour. Needs: the owner's OK to delete those sections and name the real domain.
 
 ## M2 Site fixes (Lead B)
 

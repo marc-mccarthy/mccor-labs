@@ -36,7 +36,7 @@ docs/                    <- site copy drafts, plans, findings, future notes
 .github/workflows/       <- ci.yml (the whole pipeline: branch check, tests, Terraform checks, the gate, and the deploy of main to prod and develop to dev), eval.yml (lab evals)
 .mise.toml               <- pinned tool versions
 lefthook.yml             <- git hooks (pre-commit, pre-push)
-app.prod.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, plus one literal flag
+app.prod.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, and nothing else
 ```
 
 ## Cost
@@ -255,9 +255,8 @@ pnpm install
 pnpm deploy:local             # via `op run`; needs the 1Password CLI, signed in
 ```
 
-`pnpm install` installs lefthook, which writes the git hooks from the committed
-`lefthook.yml`; `pnpm-workspace.yaml` already lists lefthook under `allowBuilds`,
-so pnpm doesn't block its build script. If the hooks are missing, run
+`pnpm install` runs the `prepare` script, `lefthook install`, which writes the git
+hooks from the committed `lefthook.yml`. If the hooks are missing, run
 `pnpm exec lefthook install`. Always confirm, because a missing hook means every
 check silently passes:
 
@@ -265,7 +264,7 @@ check silently passes:
 test -f .git/hooks/pre-commit && echo "hooks installed"
 ```
 
-- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.prod.env`; `APP_ENV=dev pnpm dev` reads `app.dev.env` instead.
+- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.prod.env`; `APP_ENV=dev pnpm deploy:local` reads `app.dev.env` instead.
 - `pnpm -F web dev` refuses to start without the `app.prod.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
 - Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.prod.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
 - `pnpm deploy:local` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.

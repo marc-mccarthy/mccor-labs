@@ -35,6 +35,7 @@ const rewrites = [
 const passes = [
   ['example.com', '/services/index.txt', '_rsc=x'],
   ['example.com', '/_next/static/chunks/a.js', undefined],
+  ['example.com', '/.well-known/apple-app-site-association', undefined],
 ];
 
 const redirects = [
@@ -47,6 +48,8 @@ const redirects = [
   ['example.com', '/index.html', undefined, 'https://example.com/'],
   ['example.com', '/services/index.html', 'a=1', 'https://example.com/services/?a=1'],
   ['www.example.com', '/index.html', undefined, 'https://example.com/'],
+  ['www.example.com', '/.well-known/apple-app-site-association', undefined, 'https://example.com/.well-known/apple-app-site-association'],
+  ['example.com', '/x/.well-known/y', undefined, 'https://example.com/x/.well-known/y/'],
 ];
 
 for (const [host, uri, raw, expected] of rewrites) {

@@ -44,7 +44,7 @@ function handler(event) {
 }
 
 function needsSlash(uri) {
-  return !uri.endsWith('/') && !uri.split('/').pop().includes('.');
+  return !uri.startsWith('/.well-known/') && !uri.endsWith('/') && !uri.split('/').pop().includes('.');
 }
 
 function redirect(path, request) {

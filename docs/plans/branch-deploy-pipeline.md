@@ -287,6 +287,11 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
 - [ ] T8. `legacy-benefits-group`, only when the site is revived: turn off delete-on-merge, add the test
       job before deploy, fix the redeploy checkout, copy `branch-flow.yml` and the Dependabot target.
 - [ ] T9. README: environments section, hotfix note, the way out of a stuck ruleset, security settings (S5).
+- [ ] T10. One 1Password layout in every app: `app.prod.env` and `app.dev.env`, items `<App> Prod` and `<App> Dev`, Password items with every field hidden.
+  - [x] ST1. Items made and env files renamed on local branches in `mccor-labs`, `sleeper-mcp-server`, `mndex-mcp-server` and `medicarepro-crm-mcp-server`; the `lit-and-found` and `legacy-benefits-group` items rebuilt with hidden fields.
+  - [ ] ST2. After each branch is on `main`: archive the old live item that `main` reads today (`McCor Labs`, `Sleeper MCP Server`, `MNdex MCP Server`, `MedicarePRO CRM MCP Server Marc` and `Marc Dev`), renaming it first, because `op run` picks at random between an archived and a live item of the same title.
+  - [ ] ST3. The OurFamilyWizard server repo: not touched; its guard hook blocks agents there.
+  - [ ] ST4. `daemon`: reads a plain `.env` and has no dev copy; needs the owner's call on what `Daemon Dev` holds.
 
 ## Rulings
 

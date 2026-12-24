@@ -30,6 +30,7 @@ their code is the reference (map under "Live lab plan").
 - Require the `gate` check on `develop`: no ruleset targets `develop` yet (`gh api repos/marc-mccarthy/mccor-labs/rulesets` lists only `main: develop only, merge commits`), so nothing blocks a merge whose tests failed. Needs: the owner's OK to add the ruleset once `.github/workflows/ci.yml` has run on a pull request.
 - Prove the single `ci.yml` on GitHub: it has never run there, and `actionlint` is not installed, so it was only parsed as YAML. Needs: a pull request into `develop`, then a docs-only one, to see `gate` report both times.
 - First prod deploy on Node 26 and AWS provider 6.75.0: the four Lambdas move to `nodejs26.x` (`infra/modules/lab_api/*.tf`) and the root lock moved from 6.66.0. Only `terraform validate` and `terraform test` ran. Needs: the owner to read the plan in the deploy run before it applies.
+- `app/web/src/content/legal.ts:347`: the terms title `'Terms'` mutated to `""` survives (`stryker run --mutate "src/content/legal.ts:347-358"`). Needs: nothing; assert the title in `legal.test.ts`.
 - Full mutation run: `pnpm test:mutate` has only been proven on one file per package (`app/api/src/lib/ulid.ts` 92.59%, `app/web/src/lib/cn.ts` 83.33%). Needs: nothing; run it and kill the survivors.
 - Test gaps Stryker found: `app/api/src/lib/ulid.ts:12` (`time < 0` to `false` survives) and `:18` (`time / 32` to `time * 32` survives); `app/web/src/lib/cn.ts:8` (`'hero'` and `'hero-lg'` to `""` survive). Needs: nothing; add the tests.
 - `LAB_LIVE` field ids: the new hidden field in `McCor Labs Prod` and `McCor Labs Dev` has a generated id, not `LAB_LIVE` like the other fields (`op item get "McCor Labs Dev" --format json`). References by name work. Needs: the owner's call on whether to recreate it with a matching id.
@@ -167,6 +168,7 @@ the owner's call (2026-12-09): `RecordedArgue.tsx` shows the recorded argue run 
 - Contact success text "We will reply by email." (`ui.ts:53`) promises no reply time; the owner decides once the SES reply test passes.
 - `docs/content/careers.md` does not know the live Software Engineer II role; `job-postings.md` contradicts itself (full-time against contract-to-start; an "offer stage" line no posting has). Fix before using them.
 - Services says "how we price it" (`services/page.tsx:13,21`) and shows no price.
+- Mixed British and American spelling: `careers.ts:63` "Scepticism" and `substance.ts:74` "Vectorise" beside `services.ts:108` "Prioritized". Needs: the owner picks one.
 - "Senior" wording (`site.ts:4,6`) against the founder bio (`team.ts:10`).
 - Team names are initials only, with no profile links.
 - No social proof: no testimonials, LLC name, address or profile links (`Footer.tsx:36`).

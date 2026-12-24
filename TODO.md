@@ -65,8 +65,8 @@ their code is the reference (map under "Live lab plan").
 - CSP e2e check: `app/web/tests/e2e/csp.spec.ts` loads every route with `local.csp` from
   `infra/modules/static_site/main.tf` applied and fails on any violation (see M3).
 - Owner rulings 2026-10-18 (continued): the deploy gate is the `ci.yml` quality job only (lint,
-  types, unit tests); the `TODO(owner)` guard allows exactly the 6 in `legal.ts` and fails on any
-  new one; hashed names are `<name>.<8 lowercase hex>.<ext>` under `media/` and `fonts/` only.
+  types, unit tests); the `TODO(owner)` guard allows none since 2026-12-24 (the 6 in `legal.ts` were taken off
+  the live pages) and fails on any new one; hashed names are `<name>.<8 lowercase hex>.<ext>` under `media/` and `fonts/` only.
 
 ### M2 tasks
 
@@ -140,8 +140,11 @@ the owner's call (2026-12-09): `RecordedArgue.tsx` shows the recorded argue run 
 ## Owner only
 
 - A reply test to an outside address (P0-T21; SES production access is on as of 2026-11-10); a live form send (P0-T25).
-- Fill the 6 `TODO(owner)` in `app/web/src/content/legal.ts` (6 privacy date, 21 PO box, 277 terms
-  date, 284 attorney review, 329 liability wording, 338 governing law); counsel review.
+- Legal pages: the 6 `TODO(owner)` lines were removed from the live pages on 2026-12-24 (owner's
+  call), so these are missing from `app/web/src/content/legal.ts`, not drafted: a postal address
+  (PO box) under "Who We Are", and "Liability" and "Governing Law" sections in the terms. Needs: the
+  address, counsel's wording for both sections, and counsel's review of the whole terms page. Both
+  pages are dated December 24, 2026 (`legal.ts:90,349`); change the date with the text.
 - Approve privacy text (P0-T23, P2-T31, P3-T29); confirm 24-month retention and mailbox MFA
   (`legal.ts:193`).
 - Named client claims with no case study (`proof.ts:4-5`, `services.ts:54`, `team.ts:10`).

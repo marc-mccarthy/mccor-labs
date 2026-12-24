@@ -177,7 +177,7 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 A push to `main` or `develop` runs the deploy jobs of `.github/workflows/ci.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
-1. lints, type-checks and unit-tests the site, then builds it;
+1. builds the site (the tests ran on the pull request into `develop`, not here);
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
 3. uploads the build to S3, invalidates CloudFront and checks the live site (on dev, with the password, and that requests without it get 401).
 
@@ -241,7 +241,7 @@ static files, deployed to the same S3 bucket and CloudFront distribution as
 everything else here.
 
 Requirements: Node 26 (pinned in `.node-version` and `.mise.toml`), pnpm (any install; it switches
-itself to the 12.9.1 pinned by `packageManager` in `package.json`), and the
+itself to the version pinned by `packageManager` in `package.json`), and the
 1Password CLI (`op`), signed in.
 
 Node comes from mise, so no `PATH` changes are needed. The committed `.mise.toml`

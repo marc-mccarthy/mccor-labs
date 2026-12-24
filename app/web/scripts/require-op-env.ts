@@ -8,7 +8,7 @@ export function opEnvError(env: Record<string, string | undefined>): string | nu
     'The 1Password settings from app.prod.env are not loaded, so the site would run without',
     'its booking link and other settings. Start the dev server from the repo root:',
     '',
-    '  pnpm dev',
+    '  pnpm deploy:local',
     '',
     'To run without the settings anyway: pnpm -F web exec next dev',
   ].join('\n')

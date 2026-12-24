@@ -12,7 +12,7 @@ describe('opEnvError', () => {
 
   it('explains how to start the dev server when the settings are missing', () => {
     const error = opEnvError({})
-    expect(error).toContain('pnpm dev')
+    expect(error).toContain('\n  pnpm deploy:local\n')
     expect(error).toContain('pnpm -F web exec next dev')
   })
 })

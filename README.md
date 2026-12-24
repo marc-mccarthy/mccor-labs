@@ -31,9 +31,9 @@ infra/
 app/
   web/                   <- the real site (Next.js static export)
   api/                   <- the Lambda functions behind /api/* and the weekly digest, plus lab evals
-scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm dev/build), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
+scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm deploy:local and pnpm build), changed-paths.sh (which CI jobs a change needs), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
-.github/workflows/       <- ci.yml (site checks), terraform.yml (infra checks), deploy.yml (main to prod, develop to dev), eval.yml (lab evals), branch-flow.yml (only develop merges into main)
+.github/workflows/       <- ci.yml (the whole pipeline: branch check, tests, Terraform checks, the gate, and the deploy of main to prod and develop to dev), eval.yml (lab evals)
 .mise.toml               <- pinned tool versions
 lefthook.yml             <- git hooks (pre-commit, pre-push)
 app.prod.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, plus one literal flag
@@ -140,7 +140,7 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   2. Merging into `develop` deploys dev.
   3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
   4. Nothing is pushed back to `develop`. It stays one merge commit per release behind `main`; those commits carry no changes of their own, because `main` only ever receives `develop`, so the next round cannot conflict.
-- `.github/workflows/branch-flow.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
+- The `Only develop merges into main` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The ruleset "main: develop only, merge commits" (repo Settings → Rules) enforces this on GitHub, with no bypass: `main` changes only through a PR, the branch-flow check must pass, the only merge method is a merge commit, and `main` cannot be force-pushed or deleted.
 - The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - DNS is Cloudflare only: the name servers moved there on 2026-12-16. The CAA records also allow `pki.goog` and `ssl.com`, for Cloudflare's own certificates. Every website and mail record is DNS-only, never proxied. Each stack's certificate validates through its Cloudflare records, and an alarm on the alerts topic fires if it is under 30 days from expiry.
@@ -175,7 +175,7 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 ## Deploying
 
-A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
+A push to `main` or `develop` runs the deploy jobs of `.github/workflows/ci.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
 1. lints, type-checks and unit-tests the site, then builds it;
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
@@ -317,18 +317,22 @@ API type-check and lint, format check, and the Terraform format check and
 validate. GitHub runs everything slower, once each:
 
 - A pushed feature branch runs nothing on GitHub until it has a PR.
-- A pull request runs the site and API lint, type-check and unit tests, and the
-  full end-to-end, accessibility and budget suite (`.github/workflows/ci.yml`).
-  A pull request into `main` also runs `.github/workflows/branch-flow.yml`,
-  which fails unless the branch is `develop`.
-- A pull request that touches `infra/`, the deploy scripts or the settings files
-  also runs `.github/workflows/terraform.yml`: Terraform format, validate,
-  tflint, the Terraform tests in every module, the script tests and a trivy
-  scan.
-- A merge to `develop` or `main` reruns the lint, type-check and unit tests on
-  the merge commit before it deploys dev or prod.
+- Everything is one workflow, `.github/workflows/ci.yml`.
+- A pull request into `develop` runs the site and API lint, type-check and unit
+  tests, and the full end-to-end, accessibility and budget suite. A change to
+  only Markdown or `docs/` skips them.
+- A pull request into `develop` that touches `infra/`, the deploy scripts or the
+  settings files also runs the Terraform job: format, validate, tflint, the
+  Terraform tests in every module, the script tests and a trivy scan.
+  `scripts/changed-paths.sh` decides which of these jobs a change needs.
+- The `gate` job always reports on a pull request and fails if a job it waits
+  for failed. It is the one check to require on `develop`.
+- A pull request into `main` runs only the branch check, which fails unless the
+  branch is `develop`. The tests already ran on the way into `develop`.
+- A merge to `develop` or `main` builds and deploys dev or prod. It does not run
+  the tests again.
 
-Docs-only changes (`*.md`, `docs/`) run only the branch-flow check. To run most of the site checks
+Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
 by hand:
 
 ```bash

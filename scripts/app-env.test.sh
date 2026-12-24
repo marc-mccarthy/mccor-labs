@@ -15,6 +15,6 @@ fail() {
 if grep -q 'McCor Labs Dev' "$prod"; then fail "app.prod.env must not point at the dev item"; fi
 
 for file in "$prod" "$dev"; do
-  bad=$(grep -vE '^[A-Z][A-Z0-9_]*="op://[^"]+"$' "$file" | grep -vxF 'NEXT_PUBLIC_LAB_LIVE=1' || true)
+  bad=$(grep -vE '^[A-Z][A-Z0-9_]*="op://[^"]+"$' "$file" || true)
   [ -z "$bad" ] || fail "$(basename "$file") may hold only op:// references, found: $bad"
 done

@@ -17,7 +17,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 if [ -z "${WITH_ENV_UNDER_OP:-}" ]; then
-  exec op run --env-file="$settings" -- env WITH_ENV_UNDER_OP=1 bash "$0" "$@"
+  exec op run --no-masking --env-file="$settings" -- env WITH_ENV_UNDER_OP=1 bash "$0" "$@"
 fi
 
 unset WITH_ENV_UNDER_OP AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY

@@ -18,3 +18,11 @@ for file in "$prod" "$dev"; do
   bad=$(grep -vE '^[A-Z][A-Z0-9_]*="op://[^"]+"$' "$file" || true)
   [ -z "$bad" ] || fail "$(basename "$file") may hold only op:// references, found: $bad"
 done
+
+grep -q '^TF_VAR_ENV=' "$prod" || fail "app.prod.env must set TF_VAR_ENV"
+for file in infra/variables.tf infra/bootstrap/variables.tf; do
+  block=$(awk '/^variable "ENV" \{/{p=1} p&&/^\}/{exit} p' "$root/$file")
+  if grep -qE '^[[:space:]]*default[[:space:]]*=' <<<"$block"; then
+    fail "$file: ENV must have no default, so a run that forgets it fails"
+  fi
+done

@@ -10,7 +10,8 @@ while IFS= read -r path || [ -n "$path" ]; do
   code=true
   case "$path" in
     infra/* | scripts/plan-guard* | scripts/resolve-env* | scripts/with-env* | scripts/app-env* | scripts/changed-paths* | \
-      app.prod.env | app.dev.env | .github/workflows/ci.yml | app/api/package.json | app/api/scripts/* | \
+      app.prod.env | app.dev.env | .github/workflows/ci.yml | .github/workflows/deploy.yml | \
+      app/api/package.json | app/api/scripts/* | \
       .trivyignore.yaml | .node-version)
       infra=true
       ;;

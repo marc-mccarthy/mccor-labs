@@ -28,7 +28,7 @@ their code is the reference (map under "Live lab plan").
 ## Pipeline and tooling follow-ups (added 2026-12-24)
 
 - Require the `gate` check on `develop`: no ruleset targets `develop` yet (`gh api repos/marc-mccarthy/mccor-labs/rulesets` lists only `main: develop only, merge commits`), so nothing blocks a merge whose tests failed. Needs: the owner's OK to add the ruleset once `.github/workflows/ci.yml` has run on a pull request.
-- Prove the single `ci.yml` on GitHub: it has never run there, and `actionlint` is not installed, so it was only parsed as YAML. Needs: a pull request into `develop`, then a docs-only one, to see `gate` report both times.
+- Prove `ci.yml` and `deploy.yml` on GitHub: the pipeline was split into the two files on 2026-12-26 and neither has run there in this form, and `actionlint` is not installed, so both were only parsed as YAML. Needs: a pull request into `develop`, then a docs-only one, to see `gate` report both times.
 - First prod deploy on Node 26 and AWS provider 6.75.0: the four Lambdas move to `nodejs26.x` (`infra/modules/lab_api/*.tf`) and the root lock moved from 6.66.0. Only `terraform validate` and `terraform test` ran. Needs: the owner to read the plan in the deploy run before it applies.
 - `app/web/src/content/legal.ts:347`: the terms title `'Terms'` mutated to `""` survives (`stryker run --mutate "src/content/legal.ts:347-358"`). Needs: nothing; assert the title in `legal.test.ts`.
 - Full mutation run: `pnpm test:mutate` has only been proven on one file per package (`app/api/src/lib/ulid.ts` 92.59%, `app/web/src/lib/cn.ts` 83.33%). Needs: nothing; run it and kill the survivors.

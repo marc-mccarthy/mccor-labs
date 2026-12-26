@@ -41,7 +41,7 @@ infra=false" "docs-site/index.ts
 
 for path in infra/main.tf infra/modules/mail/main.tf scripts/plan-guard.sh scripts/plan-guard.test.sh \
   scripts/resolve-env.sh scripts/with-env.test.sh scripts/app-env.test.sh scripts/changed-paths.sh \
-  app.prod.env app.dev.env .github/workflows/ci.yml app/api/package.json app/api/scripts/build.mjs \
+  app.prod.env app.dev.env .github/workflows/ci.yml .github/workflows/deploy.yml app/api/package.json app/api/scripts/build.mjs \
   .trivyignore.yaml .node-version; do
   check "$path is infra" "code=true
 infra=true" "$path

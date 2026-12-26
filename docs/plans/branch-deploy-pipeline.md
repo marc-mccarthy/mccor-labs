@@ -256,7 +256,7 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
   - [x] ST2. The env files here and in `legacy-benefits-group` point at it; `scripts/app-env.test.sh` passes.
   - [ ] ST3. After this branch and the legacy branch are on `main`: delete the old fields from the four old items. Before that, laptop runs from `main` and `develop` still read them.
   - [ ] ST4. Owner's call: rotate the key. It was not rotated, because the places that use it outside these two repos are not all known.
-- [ ] T2. Add the `gate` job and move path filters into job conditions (G4, R2). Built in commit `3f88909`, which also put the whole pipeline in one file, `.github/workflows/ci.yml`; `deploy.yml`, `terraform.yml` and `branch-flow.yml` are gone, so the findings above name files that no longer exist on this branch.
+- [ ] T2. Add the `gate` job and move path filters into job conditions (G4, R2). Built in commit `3f88909` as one file, then split on 2026-12-26 by when it runs: `.github/workflows/ci.yml` on pull requests and `.github/workflows/deploy.yml` on pushes. `terraform.yml` and `branch-flow.yml` are gone (they are jobs in `ci.yml`), so the findings above that name them describe the old layout.
   - [x] ST1. `ci.yml`: no workflow-level path filter; a `changes` job runs `scripts/changed-paths.sh`.
   - [x] ST2. The `terraform` job runs only when that job reports an infra change.
   - [x] ST3. `gate` with `always()` that fails unless each needed job passed or was skipped on purpose.

@@ -33,7 +33,7 @@ app/
   api/                   <- the Lambda functions behind /api/* and the weekly digest, plus lab evals
 scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm deploy:local and pnpm build), changed-paths.sh (which CI jobs a change needs), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
-.github/workflows/       <- ci.yml (the whole pipeline: branch check, tests, Terraform checks, the gate, and the deploy of main to prod and develop to dev), eval.yml (lab evals)
+.github/workflows/       <- ci.yml (pull requests: branch check, tests, Terraform checks, the gate), deploy.yml (pushes: main to prod, develop to dev), eval.yml (lab evals)
 .mise.toml               <- pinned tool versions
 lefthook.yml             <- git hooks (pre-commit, pre-push)
 app.prod.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, and nothing else
@@ -175,7 +175,7 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 ## Deploying
 
-A push to `main` or `develop` runs the deploy jobs of `.github/workflows/ci.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
+A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
 1. builds the site (the tests ran on the pull request into `develop`, not here);
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
@@ -316,7 +316,8 @@ API type-check and lint, format check, and the Terraform format check and
 validate. GitHub runs everything slower, once each:
 
 - A pushed feature branch runs nothing on GitHub until it has a PR.
-- Everything is one workflow, `.github/workflows/ci.yml`.
+- Two workflows, split by when they run: `.github/workflows/ci.yml` on every pull
+  request and `.github/workflows/deploy.yml` on a push to `develop` or `main`.
 - A pull request into `develop` runs the site and API lint, type-check and unit
   tests, and the full end-to-end, accessibility and budget suite. A change to
   only Markdown or `docs/` skips them.
@@ -328,8 +329,8 @@ validate. GitHub runs everything slower, once each:
   for failed. It is the one check to require on `develop`.
 - A pull request into `main` runs only the branch check, which fails unless the
   branch is `develop`. The tests already ran on the way into `develop`.
-- A merge to `develop` or `main` builds and deploys dev or prod. It does not run
-  the tests again.
+- A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
+  or prod. It does not run the tests again.
 
 Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
 by hand:

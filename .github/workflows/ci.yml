@@ -102,7 +102,6 @@ jobs:
         run: pnpm -F web exec playwright install --with-deps chromium
       - if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm -F web exec playwright install-deps chromium
-      # Branded Chrome installs system-wide via apt, outside ~/.cache/ms-playwright, so it runs on every hit too.
       - run: pnpm -F web exec playwright install chrome
       - run: pnpm build:raw
       - run: pnpm -F web test:e2e

@@ -1,6 +1,6 @@
 # TODO
 
-Created: 2026-10-17. Last update: 2026-12-24.
+Created: 2026-10-17. Last update: 2026-12-27.
 
 The one list of unfinished work for mccorlabs.com, plus the live lab (phase 2) design and plan.
 Verified on 2026-10-17 and 2026-10-18 against the repo, origin/main and the live site: 8 read-only
@@ -36,6 +36,20 @@ their code is the reference (map under "Live lab plan").
 - `LAB_LIVE` field ids: the new hidden field in `McCor Labs Prod` and `McCor Labs Dev` has a generated id, not `LAB_LIVE` like the other fields (`op item get "McCor Labs Dev" --format json`). References by name work. Needs: the owner's call on whether to recreate it with a matching id.
 - `scripts/changed-paths.sh:2`: removing `set -euo pipefail` survives mutation, because the script has no failing command to trip it. Needs: nothing.
 - `README.md` still reads like a template in places: `## Where this goes` (line 12) tells the reader to "put all of it in your website's git repo", `## Your real frontend` (line 228) repeats `## The website` (line 237), the intro uses `example.com` while later sections use `mccorlabs.com`, and `## Layout` (line 18) is a file tour. Needs: the owner's OK to delete those sections and name the real domain.
+
+## Differences from the repo standard (added 2026-12-27)
+
+Found by the audit against `~/repos/CLAUDE.md`. Each needs the owner's call before it changes.
+
+- No `test:coverage` script: neither app has a coverage tool (`git grep coverage -- app/web/package.json app/api/package.json` finds nothing). Needs: the owner's OK to add `@vitest/coverage-v8` as a dev dependency.
+- No `logs:dev` or `logs:prod` script (`package.json`). Needs: the owner's call on whether a website has them, and which logs they tail (the contact and lab Lambdas).
+- Script names outside the standard: `recon`, `capture`, `build`, `build:raw`, `signature`, `signature:preview` and `verify` in `package.json`, and bare `dev` and `start` in `app/web/package.json`. Needs: the owner's call to rename them (`deploy:local` and the Playwright config call some of them) or to allow them as tools that are not the app.
+- The repo is public (`gh repo view --json visibility`) and the standard says private. Rulesets only enforce on a public repo on the free plan. Needs: the owner's call.
+- `.github/workflows/ci.yml` has a `changes` job and a separate `e2e` job; the standard lists `branch-flow`, `test`, `terraform` and `gate`, with e2e inside `test`. Needs: the owner's call to fold them in or to change the standard; kept apart for now because e2e takes up to 30 minutes and runs beside the unit tests.
+- `tflint` and `trivy` in CI now install the versions pinned in `.mise.toml` (0.64.0 and 0.74.0) in place of the actions' defaults, and that has not run on GitHub. Needs: the first pull request into `develop` that touches infra.
+- `AGENTS.md` has a fourth section, `## Antigravity (Gemini)`; the standard names three. Needs: the owner's call to keep it or fold its two rules into Conventions.
+- This file holds the live lab design and plan (from `## Live lab design` down) and a stale `## How this runs` that names the branch `feat/site-fixes`; the global rules put a plan in `docs/plans/`. Needs: the owner's OK to move the plan out and cut the stale section.
+- The repo secret `OP_SERVICE_ACCOUNT_TOKEN` was last set on 2026-10-16 (`gh secret list`); if its token has the standard 89-day life it expires about 2027-01-13 and deploys then fail. Needs: the owner to check the expiry and run `op_repo_token mccor-labs "McCor Labs"` before then.
 
 ## Domain and store setup (added 2026-12-24)
 

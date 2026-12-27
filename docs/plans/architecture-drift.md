@@ -38,12 +38,12 @@ Contact rules live twice: `app/web/src/lib/contact.ts:33-55` and
 
 ## T2 Orphan checks
 
-No caller exists for `*.tftest.hcl`, `infra/modules/static_site/tests/viewer_request.test.mjs`
+No caller exists for `*.tftest.hcl`, `infra/modules/static_site/tests/viewer_request.test.ts`
 or `.github/scripts/eval-cap.test.sh`.
 
 - ST1 Add a `terraform test` step per module and root to `.github/workflows/terraform.yml` after
   `validate`, and to the `terraform` pre-push block in `lefthook.yml`.
-- ST2 Run `node infra/modules/static_site/tests/viewer_request.test.mjs` and
+- ST2 Run `node infra/modules/static_site/tests/viewer_request.test.ts` and
   `.github/scripts/eval-cap.test.sh` from `terraform.yml`.
 - ST3 Add `pnpm -F api lint`, `tsc` and `test:run` to the lefthook pre-push block.
 - Accept: `terraform.yml` green on a PR touching `infra/`; a deliberately broken assert in one

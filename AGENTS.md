@@ -1,11 +1,11 @@
 # McCarthy Labs
 
-Created: 2026-10-05 · Last updated: 2026-12-24
+Created: 2026-10-05 · Last updated: 2026-12-27
 
 ## Commands
 
 - `pnpm install`: install. Its `prepare` script installs the git hooks.
-- `pnpm -F web test:run`, `pnpm -F api test:run`: the unit tests, once.
+- `pnpm test`: the unit tests for the site and the API, once. `pnpm -F web test:run` and `pnpm -F api test:run` run one of them. `pnpm test:watch` watches the site's.
 - `pnpm -F web exec vitest run <file>`: one test file. Use `-F api` for an API test.
 - `pnpm -F web exec vitest related <files> --run`: unit tests for changed files.
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`: the static checks for the site and the API.
@@ -23,7 +23,7 @@ Created: 2026-10-05 · Last updated: 2026-12-24
 
 ## Gotchas
 
-- `pnpm test` starts vitest in watch mode and does not exit. Use the `test:run` scripts.
+- `pnpm -F web test` and `pnpm -F api test` start vitest in watch mode and do not exit. Use `pnpm test` or the `test:run` scripts.
 - `pnpm deploy:dev` and `pnpm deploy:prod` apply the stack from this machine with admin keys and no plan guard. Normal deploys run in CI.
 - A 1Password field that holds a short value such as `1` would blank every match in command output, so each `op run` whose output is read passes `--no-masking`.
 

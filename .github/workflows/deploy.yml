@@ -160,9 +160,18 @@ jobs:
           name: api
           path: app/api/dist
       - run: test -f app/api/dist/contact.zip
+      - name: Tool versions
+        id: tools
+        run: |
+          set -euo pipefail
+          for tool in terraform; do
+            version=$(sed -n "s/^$tool = \"\(.*\)\"$/\1/p" .mise.toml)
+            test -n "$version" || { echo "::error::.mise.toml pins no $tool" >&2; exit 1; }
+            echo "$tool=$version" >>"$GITHUB_OUTPUT"
+          done
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
-          terraform_version: '1.16.1'
+          terraform_version: ${{ steps.tools.outputs.terraform }}
           terraform_wrapper: false
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e

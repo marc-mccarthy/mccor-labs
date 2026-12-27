@@ -131,9 +131,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Tool versions
+        id: tools
+        run: |
+          set -euo pipefail
+          for tool in terraform tflint trivy; do
+            version=$(sed -n "s/^$tool = \"\(.*\)\"$/\1/p" .mise.toml)
+            test -n "$version" || { echo "::error::.mise.toml pins no $tool" >&2; exit 1; }
+            echo "$tool=$version" >>"$GITHUB_OUTPUT"
+          done
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
-          terraform_version: '1.16.1'
+          terraform_version: ${{ steps.tools.outputs.terraform }}
       - name: Format check
         run: terraform fmt -check -recursive infra
       - name: Plan guard test
@@ -168,6 +177,8 @@ jobs:
             terraform -chdir="$dir" test
           done
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337
+        with:
+          tflint_version: v${{ steps.tools.outputs.tflint }}
       - name: Lint
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -178,6 +189,7 @@ jobs:
       - name: Scan infra for misconfiguration
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
+          version: v${{ steps.tools.outputs.trivy }}
           scan-type: config
           scan-ref: infra
           trivyignores: .trivyignore.yaml

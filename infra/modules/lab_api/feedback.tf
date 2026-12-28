@@ -45,7 +45,7 @@ resource "aws_iam_role_policy" "feedback" {
 resource "aws_lambda_function" "feedback" {
   function_name    = "${var.name}-lab-feedback"
   role             = aws_iam_role.feedback.arn
-  runtime          = "nodejs24.x"
+  runtime          = "nodejs26.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
   filename         = "${var.package_dir}/feedback.zip"

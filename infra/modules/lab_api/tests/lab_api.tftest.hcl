@@ -115,8 +115,8 @@ run "function" {
   command = plan
 
   assert {
-    condition     = aws_lambda_function.contact.runtime == "nodejs24.x" && tolist(aws_lambda_function.contact.architectures) == tolist(["arm64"])
-    error_message = "Contact must run nodejs24.x on arm64."
+    condition     = aws_lambda_function.contact.runtime == "nodejs26.x" && tolist(aws_lambda_function.contact.architectures) == tolist(["arm64"])
+    error_message = "Contact must run nodejs26.x on arm64."
   }
 
   assert {

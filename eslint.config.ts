@@ -43,6 +43,7 @@ export default tseslint.config(
       'infra/**',
       'docs/ui-references/**',
       'test-results/**',
+      '**/coverage/**',
       'playwright-report/**',
     ],
   },

@@ -2,43 +2,64 @@ name: CI
 
 on:
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-  workflow_call:
-    inputs:
-      ref:
-        description: Commit to check; defaults to the calling run's commit
-        type: string
-        default: ''
-      e2e:
-        description: Run the end-to-end job
-        type: boolean
-        default: true
-
-permissions:
-  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  NODE_VERSION: '24'
+permissions:
+  contents: read
 
 jobs:
-  quality:
-    name: Lint, types, unit tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  branch-flow:
+    name: Only develop merges into main
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != develop ]; then
+            echo "::error::$HEAD_REF targets main; open the PR against develop instead" >&2
+            exit 1
+          fi
+
+  changes:
+    name: Changed paths
+    if: github.base_ref == 'develop'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+      infra: ${{ steps.paths.outputs.infra }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.ref || github.sha }}
+      - id: paths
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if git fetch --no-tags --depth=1 origin "refs/heads/$BASE_REF" 2>/dev/null; then
+            git diff --name-only --no-renames FETCH_HEAD HEAD | bash scripts/changed-paths.sh >>"$GITHUB_OUTPUT"
+          else
+            printf 'code=true\ninfra=true\n' >>"$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  test:
+    name: Lint, types, unit tests, end-to-end
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -F web lint
@@ -48,27 +69,6 @@ jobs:
       - run: pnpm -F api lint
       - run: pnpm -F api exec tsc --noEmit
       - run: pnpm -F api test:run
-
-  e2e:
-    name: End-to-end, accessibility, budgets
-    if: ${{ github.event_name == 'pull_request' || inputs.e2e }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      NEXT_PUBLIC_SITE_URL: https://example.com
-      NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
-      NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
-      LAB_EVALS_DIR: tests/fixtures/evals
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - name: Playwright version
         id: playwright
         run: echo "version=$(pnpm -F web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
@@ -82,16 +82,35 @@ jobs:
         run: pnpm -F web exec playwright install --with-deps chromium
       - if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm -F web exec playwright install-deps chromium
-      # Branded Chrome installs system-wide via apt, outside ~/.cache/ms-playwright, so it runs on every hit too.
       - run: pnpm -F web exec playwright install chrome
-      - run: pnpm build:raw
-      - run: pnpm -F web test:e2e
+      - name: Build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
+        run: pnpm build:raw
+      - name: End-to-end, accessibility, budgets
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
+        run: pnpm -F web test:e2e
       - name: Build with the live lab
         env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
           NEXT_PUBLIC_LAB_LIVE: '1'
         run: pnpm build:raw
       - name: Live lab end-to-end
         env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
           NEXT_PUBLIC_LAB_LIVE: '1'
         run: pnpm -F web exec playwright test tests/e2e/lab-live.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -102,3 +121,106 @@ jobs:
             app/web/playwright-report/
             app/web/test-results/
           retention-days: 7
+
+  terraform:
+    name: Terraform validate
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Tool versions
+        id: tools
+        run: |
+          set -euo pipefail
+          for tool in terraform tflint trivy; do
+            version=$(sed -n "s/^$tool = \"\(.*\)\"$/\1/p" .mise.toml)
+            test -n "$version" || { echo "::error::.mise.toml pins no $tool" >&2; exit 1; }
+            echo "$tool=$version" >>"$GITHUB_OUTPUT"
+          done
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: ${{ steps.tools.outputs.terraform }}
+      - name: Format check
+        run: terraform fmt -check -recursive infra
+      - name: Plan guard test
+        run: bash scripts/plan-guard.test.sh
+      - name: Changed paths test
+        run: bash scripts/changed-paths.test.sh
+      - name: Resolve env test
+        run: bash scripts/resolve-env.test.sh
+      - name: With env test
+        run: bash scripts/with-env.test.sh
+      - name: App env test
+        run: bash scripts/app-env.test.sh
+      - name: Publish guard test
+        run: bash infra/tests/publish-guard.test.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F api build
+      - name: Init and validate
+        run: |
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
+          terraform -chdir=infra/bootstrap init -backend=false -input=false
+          terraform -chdir=infra/bootstrap validate
+      - name: Terraform tests
+        run: |
+          for dir in infra infra/bootstrap infra/modules/static_site infra/modules/lab_api infra/modules/mail infra/modules/certificate; do
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" test
+          done
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337
+        with:
+          tflint_version: v${{ steps.tools.outputs.tflint }}
+      - name: Lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --chdir=infra --init
+          tflint --chdir=infra
+          tflint --chdir=infra/bootstrap --config="$PWD/infra/.tflint.hcl"
+      - name: Scan infra for misconfiguration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v${{ steps.tools.outputs.trivy }}
+          scan-type: config
+          scan-ref: infra
+          trivyignores: .trivyignore.yaml
+          exit-code: '1'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+
+  gate:
+    name: gate
+    if: always()
+    needs: [changes, test, terraform]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+          CHANGES: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *)
+                echo "::error::a needed job ended as $result" >&2
+                exit 1
+                ;;
+            esac
+          done
+          if [ "$BASE_REF" = develop ] && [ "$CHANGES" != success ]; then
+            echo "::error::the changed-paths job did not run, so nothing was tested" >&2
+            exit 1
+          fi

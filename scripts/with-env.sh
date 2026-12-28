@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(dirname "$0")/.."
 
 case "${APP_ENV:-prod}" in
-  prod) settings="$root/app.env" ;;
+  prod) settings="$root/app.prod.env" ;;
   dev) settings="$root/app.dev.env" ;;
   *)
     echo "APP_ENV must be prod or dev, not $APP_ENV" >&2
@@ -17,7 +17,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 if [ -z "${WITH_ENV_UNDER_OP:-}" ]; then
-  exec op run --env-file="$settings" -- env WITH_ENV_UNDER_OP=1 bash "$0" "$@"
+  exec op run --no-masking --env-file="$settings" -- env WITH_ENV_UNDER_OP=1 bash "$0" "$@"
 fi
 
 unset WITH_ENV_UNDER_OP AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY

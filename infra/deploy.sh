@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 case "${APP_ENV:-prod}" in
-  prod) SETTINGS="$PWD/../app.env" STATE_KEY=terraform.tfstate ;;
+  prod) SETTINGS="$PWD/../app.prod.env" STATE_KEY=terraform.tfstate ;;
   dev) SETTINGS="$PWD/../app.dev.env" STATE_KEY=dev/terraform.tfstate ;;
   *)
     echo "APP_ENV must be prod or dev, not $APP_ENV" >&2

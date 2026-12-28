@@ -336,8 +336,8 @@ run "lab_function" {
   command = plan
 
   assert {
-    condition     = aws_lambda_function.lab.function_name == "t-lab" && aws_lambda_function.lab.runtime == "nodejs24.x" && tolist(aws_lambda_function.lab.architectures) == tolist(["arm64"]) && aws_lambda_function.lab.handler == "index.handler"
-    error_message = "The lab Lambda must be t-lab on nodejs24.x, arm64, index.handler."
+    condition     = aws_lambda_function.lab.function_name == "t-lab" && aws_lambda_function.lab.runtime == "nodejs26.x" && tolist(aws_lambda_function.lab.architectures) == tolist(["arm64"]) && aws_lambda_function.lab.handler == "index.handler"
+    error_message = "The lab Lambda must be t-lab on nodejs26.x, arm64, index.handler."
   }
 
   assert {

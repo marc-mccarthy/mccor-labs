@@ -64,6 +64,7 @@ override_resource {
 
 variables {
   NAME                  = "t"
+  ENV                   = "prod"
   DOMAIN_NAME           = "example.com"
   ADMIN_MAILBOX         = "marcm"
   ALERT_EMAIL           = "alerts@example.com"

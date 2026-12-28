@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:mutate": "stryker run"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "@stryker-mutator/core": "^10.2.0",
     "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^22.20.4",
+    "@vitest/coverage-v8": "^5.1.2",
     "aws-sdk-client-mock": "^4.1.0",
     "esbuild": "0.28.2",
     "typescript": "^5.9.3",

@@ -20,6 +20,7 @@
     "local:signature-preview": "bash scripts/with-env.sh pnpm -F web signature:preview",
     "test": "pnpm -F web test:run && pnpm -F api test:run",
     "test:watch": "pnpm -F web test",
+    "test:coverage": "pnpm -F web test:coverage && pnpm -F api test:coverage",
     "test:e2e": "pnpm -F web test:e2e",
     "test:mutate": "pnpm -F web test:mutate && pnpm -F api test:mutate",
     "typecheck": "pnpm -F web exec tsc --noEmit && pnpm -F api exec tsc --noEmit",

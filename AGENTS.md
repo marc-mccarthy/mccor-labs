@@ -5,7 +5,7 @@ Created: 2026-10-05 · Last updated: 2026-12-27
 ## Commands
 
 - `pnpm install`: install. Its `prepare` script installs the git hooks.
-- `pnpm test`: the unit tests for the site and the API, once. `pnpm -F web test:run` and `pnpm -F api test:run` run one of them. `pnpm test:watch` watches the site's.
+- `pnpm test`: the unit tests for the site and the API, once. `pnpm -F web test:run` and `pnpm -F api test:run` run one of them. `pnpm test:watch` watches the site's. `pnpm test:coverage` reports coverage for both.
 - `pnpm -F web exec vitest run <file>`: one test file. Use `-F api` for an API test.
 - `pnpm -F web exec vitest related <files> --run`: unit tests for changed files.
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`: the static checks for the site and the API.

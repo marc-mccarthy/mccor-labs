@@ -6,6 +6,7 @@ app/api/dist/
 app/web/next-env.d.ts
 app/web/tsconfig.json
 test-results/
+coverage/
 playwright-report/
 docs/ui-references/
 infra/

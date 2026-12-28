@@ -265,7 +265,7 @@ test -f .git/hooks/pre-commit && echo "hooks installed"
 ```
 
 - The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.prod.env`; `APP_ENV=dev pnpm deploy:local` reads `app.dev.env` instead.
-- `pnpm -F web dev` refuses to start without the `app.prod.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
+- `pnpm -F web deploy:local` refuses to start without the `app.prod.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
 - Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.prod.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
 - `pnpm deploy:local` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
 - A locked 1Password makes `pnpm build` fail with an `op` error, not a code error -- check that first before debugging the build.
@@ -281,7 +281,7 @@ space on the page. No copy lives in components.
 
 ### Email signatures
 
-`pnpm signature` builds every team member's signature from `TEAM_MEMBERS` in 1Password. It writes these files to `app/web/public/sig/framed/`:
+`pnpm local:signature` builds every team member's signature from `TEAM_MEMBERS` in 1Password. It writes these files to `app/web/public/sig/framed/`:
 
 - `<slug>.html`, the signature to paste into a mail client
 - `<slug>-card.png`, the photo
@@ -290,7 +290,7 @@ space on the page. No copy lives in components.
 
 It needs ImageMagick 7 (`magick`). Each member's photo comes from `app/web/scripts/signature/photos/<photo>.webp`. It is cropped by the matching `<photo>.json` file, which holds `centerX`, `top` and `height` in source pixels.
 
-`pnpm signature:preview` takes screenshots of every member's signature in six mail clients, in light and dark mode, and opens the report in your browser.
+`pnpm local:signature-preview` takes screenshots of every member's signature in six mail clients, in light and dark mode, and opens the report in your browser.
 
 The signature images load from mccorlabs.com, so deploy the rebuilt files before you paste a signature. `card-crest.png` is the old still crest. Nothing builds it any more, but it stays published so emails that were already sent still load it.
 
@@ -336,10 +336,10 @@ Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate
 by hand:
 
 ```bash
-pnpm verify
+pnpm local:verify
 ```
 
-`pnpm verify` is type-check, lint, format check, unit tests and the build. The
+`pnpm local:verify` is type-check, lint, format check, unit tests and the build. The
 end-to-end tests are separate:
 
 ```bash
@@ -404,7 +404,7 @@ deploy workflow run, first). `publish` then:
   It also refuses if `index.html` or `404.html` is missing, or if `robots.txt`
   doesn't name this site's sitemap.
 - Snapshots the build output before uploading anything, so a concurrent
-  `pnpm build` elsewhere (such as `pnpm verify`) can't mirror
+  `pnpm build` elsewhere (such as `pnpm local:verify`) can't mirror
   a half-written tree onto the live site.
 - Uploads `_next/static/` with a one-year immutable cache, `media/` and `fonts/`
   with a one-day cache (plus a week of stale-while-revalidate), then everything

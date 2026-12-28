@@ -4,9 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx scripts/require-op-env.ts && next dev",
+    "deploy:local": "tsx scripts/require-op-env.ts && next dev",
     "build": "next build && tsx scripts/hash-assets.ts",
-    "start": "next start",
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",

@@ -5,7 +5,7 @@ requested="${2:-}"
 account=150701180133
 
 case "$branch" in
-  main) env=prod env_file=app.env state_key=terraform.tfstate role=mccorlabs-github-terraform ;;
+  main) env=prod env_file=app.prod.env state_key=terraform.tfstate role=mccorlabs-github-terraform ;;
   develop) env=dev env_file=app.dev.env state_key=dev/terraform.tfstate role=mccorlabs-dev-github-terraform ;;
   *)
     echo "::error::branch $branch does not deploy; only main (prod) and develop (dev) do" >&2

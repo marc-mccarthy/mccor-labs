@@ -21,6 +21,7 @@ override_data {
 
 variables {
   NAME                  = "t"
+  ENV                   = "prod"
   ALERT_EMAIL           = "alerts@example.com"
   GITHUB_SUBJECT_PREFIX = "repo:owner@1/repo@2"
 }

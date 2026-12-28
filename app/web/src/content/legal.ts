@@ -87,7 +87,7 @@ const analyticsReadingBlocks: readonly LegalBlock[] = [
 export const privacy: LegalDocument = {
   title: 'Privacy Policy',
   description: 'How we handle information you send us.',
-  updated: 'TODO(owner): date of publication',
+  updated: 'December 24, 2026',
   sections: [
     {
       heading: 'Who We Are',
@@ -99,10 +99,6 @@ export const privacy: LegalDocument = {
         {
           kind: 'p',
           text: 'If you have a question about any of it, email marcm@mccorlabs.com.',
-        },
-        {
-          kind: 'p',
-          text: 'Postal address: TODO(owner): a real PO box for McCarthy Labs LLC, to replace the placeholder address before publishing.',
         },
       ],
     },
@@ -350,14 +346,14 @@ export const privacy: LegalDocument = {
 export const terms: LegalDocument = {
   title: 'Terms',
   description: 'The terms that apply to this site.',
-  updated: 'TODO(owner): date of publication',
+  updated: 'December 24, 2026',
   sections: [
     {
       heading: 'About These Terms',
       blocks: [
         {
           kind: 'p',
-          text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company. TODO(owner): attorney review of the whole of this page before publishing. No terms source copy was supplied, so this text is a minimal draft.',
+          text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company.',
         },
       ],
     },
@@ -394,24 +390,6 @@ export const terms: LegalDocument = {
         {
           kind: 'p',
           text: 'What we do with information you send us is described in the privacy policy.',
-        },
-      ],
-    },
-    {
-      heading: 'Liability',
-      blocks: [
-        {
-          kind: 'p',
-          text: 'TODO(owner): limitation of liability and warranty disclaimer wording, to be supplied by counsel.',
-        },
-      ],
-    },
-    {
-      heading: 'Governing Law',
-      blocks: [
-        {
-          kind: 'p',
-          text: 'TODO(owner): confirm governing law and venue. The privacy policy states Minnesota, United States.',
         },
       ],
     },

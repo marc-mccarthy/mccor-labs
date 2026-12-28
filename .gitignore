@@ -18,11 +18,13 @@ app/web/tsconfig.tsbuildinfo
 app/web/next-env.d.ts
 
 test-results/
+coverage/
 playwright-report/
 lighthouse-report/
 .playwright/
+.stryker-tmp/
+reports/mutation/
 
-.env.local
 .claude/settings.local.json
 
 .media-work/

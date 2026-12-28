@@ -24,7 +24,7 @@ refuses() {
 
 check "main deploys prod" "env=prod
 branch=main
-env_file=app.env
+env_file=app.prod.env
 state_key=terraform.tfstate
 tf_role_arn=arn:aws:iam::150701180133:role/mccorlabs-github-terraform" main
 

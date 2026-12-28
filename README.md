@@ -31,12 +31,12 @@ infra/
 app/
   web/                   <- the real site (Next.js static export)
   api/                   <- the Lambda functions behind /api/* and the weekly digest, plus lab evals
-scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm dev/build), their tests, app-env.test.sh (keeps app.env and app.dev.env in step), and the reference-capture helpers
+scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm deploy:local and pnpm build), changed-paths.sh (which CI jobs a change needs), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
-.github/workflows/       <- ci.yml (site checks), terraform.yml (infra checks), deploy.yml (main to prod, develop to dev), eval.yml (lab evals), branch-flow.yml (only develop merges into main)
+.github/workflows/       <- ci.yml (pull requests: branch check, tests, Terraform checks, the gate), deploy.yml (pushes: main to prod, develop to dev), eval.yml (lab evals)
 .mise.toml               <- pinned tool versions
 lefthook.yml             <- git hooks (pre-commit, pre-push)
-app.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, plus one literal flag
+app.prod.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, and nothing else
 ```
 
 ## Cost
@@ -76,18 +76,21 @@ account on the **Paid** plan (the Free plan closes the account after six months)
 ### 1. AWS access keys
 
 `deploy.sh` takes AWS credentials only from 1Password, never from AWS profiles.
-`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION` in `app.env` point at the
-`McCor Labs` item in the `McCor Labs` vault (fields of the same names). Any `AWS_PROFILE` in
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in `app.prod.env` and `app.dev.env` point at the
+`AWS Credentials` item in the `Secrets` vault (fields `secret_id` and `secret_key`), which no CI
+token can read; CI signs in to AWS
+through its own roles and never uses these keys. `AWS_REGION` points at the `McCor Labs Prod` item in
+the `McCor Labs` vault. Any `AWS_PROFILE` in
 your shell is ignored. For commands you run by hand, define `r`. Run `op signin`, then check:
 
 ```bash
-r() { op run --no-masking --env-file=app.env -- env -u AWS_PROFILE "$@"; }
+r() { op run --no-masking --env-file=app.prod.env -- env -u AWS_PROFILE "$@"; }
 r aws sts get-caller-identity
 ```
 
 ### 2. Fill in your settings
 
-Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item that `app.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `MONTHLY_BUDGET_USD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.env` itself. It's committed, and it holds only `op://` references, apart from the literal `NEXT_PUBLIC_LAB_LIVE=1`. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
+Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item that `app.prod.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `LAB_LIVE` (`1` turns the live lab on; any other value leaves it off), `MONTHLY_BUDGET_USD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.prod.env` itself. It's committed, and it holds only `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
 
 ### 3. Apply the bootstrap stack
 
@@ -124,25 +127,25 @@ For `mccorlabs.com` this is done: since 2026-12-16 its name servers are
 
 One Terraform root runs twice. Each environment has its own branches, settings file, 1Password item and Terraform state key:
 
-|                   | prod                         | dev                                    |
-| ----------------- | ---------------------------- | -------------------------------------- |
-| Site              | `mccorlabs.com` and `www`    | `dev.mccorlabs.com`, behind a password |
-| Branch            | `main`                       | `develop`                              |
-| Settings          | `app.env`, item `McCor Labs` | `app.dev.env`, item `McCor Labs Dev`   |
-| State key         | `terraform.tfstate`          | `dev/terraform.tfstate`                |
-| CI Terraform role | `mccorlabs-github-terraform` | `mccorlabs-dev-github-terraform`       |
+|                   | prod                                   | dev                                    |
+| ----------------- | -------------------------------------- | -------------------------------------- |
+| Site              | `mccorlabs.com` and `www`              | `dev.mccorlabs.com`, behind a password |
+| Branch            | `main`                                 | `develop`                              |
+| Settings          | `app.prod.env`, item `McCor Labs Prod` | `app.dev.env`, item `McCor Labs Dev`   |
+| State key         | `terraform.tfstate`                    | `dev/terraform.tfstate`                |
+| CI Terraform role | `mccorlabs-github-terraform`           | `mccorlabs-dev-github-terraform`       |
 
 - Work flows feature branch → `develop` → `main`:
   1. Cut a feature branch from `develop` and open its PR against `develop`. Pushing a feature branch deploys nothing.
   2. Merging into `develop` deploys dev.
   3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
-  4. Fast-forward `develop` to `main` (`git push origin origin/main:develop`), so the two branches hold the same history and the next round starts without conflicts.
-- `.github/workflows/branch-flow.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
+  4. Nothing is pushed back to `develop`. It stays one merge commit per release behind `main`; those commits carry no changes of their own, because `main` only ever receives `develop`, so the next round cannot conflict.
+- The `Only develop merges into main` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The ruleset "main: develop only, merge commits" (repo Settings → Rules) enforces this on GitHub, with no bypass: `main` changes only through a PR, the branch-flow check must pass, the only merge method is a merge commit, and `main` cannot be force-pushed or deleted.
 - The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - DNS is Cloudflare only: the name servers moved there on 2026-12-16. The CAA records also allow `pki.goog` and `ssl.com`, for Cloudflare's own certificates. Every website and mail record is DNS-only, never proxied. Each stack's certificate validates through its Cloudflare records, and an alarm on the alerts topic fires if it is under 30 days from expiry.
 - Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
-- `app.dev.env` mirrors `app.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
+- `app.dev.env` mirrors `app.prod.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
 - The dev CI Terraform role is account admin and trusts only `develop`, so anyone who can push to `develop` can change prod resources. Only the owner pushes to this repo.
 - Known trade-offs: dev's spend brake, like prod's, watches account-wide spend; the dev password sits in the CloudFront function code and the Terraform state (rotate the 1Password field and redeploy if it leaks); the viewer function's code is a sensitive value, so plan output hides it (read it with `terraform show -json`); and prod's live check reads its empty `BASIC_AUTH_*` fields through 1Password, so a 1Password outage can fail a finished prod deploy.
 
@@ -174,11 +177,11 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
-1. lints, type-checks and unit-tests the site, then builds it;
+1. builds the site (the tests ran on the pull request into `develop`, not here);
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
 3. uploads the build to S3, invalidates CloudFront and checks the live site (on dev, with the password, and that requests without it get 401).
 
-CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
+CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.prod.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
 
 From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass. Build the API packages first with `pnpm -F api build`; Terraform hashes them:
 
@@ -237,24 +240,23 @@ The marketing site lives in `app/web`. It is a Next.js app that builds to plain
 static files, deployed to the same S3 bucket and CloudFront distribution as
 everything else here.
 
-Requirements: Node 24 (pinned in `.mise.toml`), pnpm (any install; it switches
-itself to the 12.9.1 pinned by `packageManager` in `package.json`), and the
+Requirements: Node 26 (pinned in `.node-version` and `.mise.toml`), pnpm (any install; it switches
+itself to the version pinned by `packageManager` in `package.json`), and the
 1Password CLI (`op`), signed in.
 
 Node comes from mise, so no `PATH` changes are needed. The committed `.mise.toml`
-pins node 24, terraform 1.16.1, tflint 0.64.0 and trivy 0.74.0. The git hooks put
+pins node 26, terraform 1.16.1, tflint 0.64.0 and trivy 0.74.0. The git hooks put
 `~/.local/share/mise/shims` on `PATH` themselves.
 
 ### Running it locally
 
 ```bash
 pnpm install
-pnpm dev                      # via `op run`; needs the 1Password CLI, signed in
+pnpm deploy:local             # via `op run`; needs the 1Password CLI, signed in
 ```
 
-`pnpm install` installs lefthook, which writes the git hooks from the committed
-`lefthook.yml`; `pnpm-workspace.yaml` already lists lefthook under `allowBuilds`,
-so pnpm doesn't block its build script. If the hooks are missing, run
+`pnpm install` runs the `prepare` script, `lefthook install`, which writes the git
+hooks from the committed `lefthook.yml`. If the hooks are missing, run
 `pnpm exec lefthook install`. Always confirm, because a missing hook means every
 check silently passes:
 
@@ -262,10 +264,10 @@ check silently passes:
 test -f .git/hooks/pre-commit && echo "hooks installed"
 ```
 
-- The 1Password CLI must be installed and signed in for `pnpm dev` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.env`; `APP_ENV=dev pnpm dev` reads `app.dev.env` instead.
-- `pnpm -F web dev` refuses to start without the `app.env` settings, so start the site with `pnpm dev` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
-- Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
-- `pnpm dev` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
+- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.prod.env`; `APP_ENV=dev pnpm deploy:local` reads `app.dev.env` instead.
+- `pnpm -F web deploy:local` refuses to start without the `app.prod.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
+- Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.prod.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
+- `pnpm deploy:local` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
 - A locked 1Password makes `pnpm build` fail with an `op` error, not a code error -- check that first before debugging the build.
 - `pnpm build:raw` skips `op run` entirely. It is the escape hatch for building against an unconfigured or locked vault; the environment-dependent values come out empty.
 
@@ -279,7 +281,7 @@ space on the page. No copy lives in components.
 
 ### Email signatures
 
-`pnpm signature` builds every team member's signature from `TEAM_MEMBERS` in 1Password. It writes these files to `app/web/public/sig/framed/`:
+`pnpm local:signature` builds every team member's signature from `TEAM_MEMBERS` in 1Password. It writes these files to `app/web/public/sig/framed/`:
 
 - `<slug>.html`, the signature to paste into a mail client
 - `<slug>-card.png`, the photo
@@ -288,7 +290,7 @@ space on the page. No copy lives in components.
 
 It needs ImageMagick 7 (`magick`). Each member's photo comes from `app/web/scripts/signature/photos/<photo>.webp`. It is cropped by the matching `<photo>.json` file, which holds `centerX`, `top` and `height` in source pixels.
 
-`pnpm signature:preview` takes screenshots of every member's signature in six mail clients, in light and dark mode, and opens the report in your browser.
+`pnpm local:signature-preview` takes screenshots of every member's signature in six mail clients, in light and dark mode, and opens the report in your browser.
 
 The signature images load from mccorlabs.com, so deploy the rebuilt files before you paste a signature. `card-crest.png` is the old still crest. Nothing builds it any more, but it stays published so emails that were already sent still load it.
 
@@ -314,25 +316,30 @@ API type-check and lint, format check, and the Terraform format check and
 validate. GitHub runs everything slower, once each:
 
 - A pushed feature branch runs nothing on GitHub until it has a PR.
-- A pull request runs the site and API lint, type-check and unit tests, and the
-  full end-to-end, accessibility and budget suite (`.github/workflows/ci.yml`).
-  A pull request into `main` also runs `.github/workflows/branch-flow.yml`,
-  which fails unless the branch is `develop`.
-- A pull request that touches `infra/`, the deploy scripts or the settings files
-  also runs `.github/workflows/terraform.yml`: Terraform format, validate,
-  tflint, the Terraform tests in every module, the script tests and a trivy
-  scan.
-- A merge to `develop` or `main` reruns the lint, type-check and unit tests on
-  the merge commit before it deploys dev or prod.
+- Two workflows, split by when they run: `.github/workflows/ci.yml` on every pull
+  request and `.github/workflows/deploy.yml` on a push to `develop` or `main`.
+- A pull request into `develop` runs the site and API lint, type-check and unit
+  tests, and the full end-to-end, accessibility and budget suite. A change to
+  only Markdown or `docs/` skips them.
+- A pull request into `develop` that touches `infra/`, the deploy scripts or the
+  settings files also runs the Terraform job: format, validate, tflint, the
+  Terraform tests in every module, the script tests and a trivy scan.
+  `scripts/changed-paths.sh` decides which of these jobs a change needs.
+- The `gate` job always reports on a pull request and fails if a job it waits
+  for failed. It is the one check to require on `develop`.
+- A pull request into `main` runs only the branch check, which fails unless the
+  branch is `develop`. The tests already ran on the way into `develop`.
+- A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
+  or prod. It does not run the tests again.
 
-Docs-only changes (`*.md`, `docs/`) run only the branch-flow check. To run most of the site checks
+Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
 by hand:
 
 ```bash
-pnpm verify
+pnpm local:verify
 ```
 
-`pnpm verify` is type-check, lint, format check, unit tests and the build. The
+`pnpm local:verify` is type-check, lint, format check, unit tests and the build. The
 end-to-end tests are separate:
 
 ```bash
@@ -383,9 +390,9 @@ deploy workflow run, first). `publish` then:
 
 - Refuses to build if anything under `app/`, `package.json`,
   `pnpm-lock.yaml`, `pnpm-workspace.yaml` or `.mise.toml` is uncommitted
-  or untracked, or if a gitignored env file matching `app/web/.env*` (such as
-  `.env.local`) exists -- publish only ever builds committed code, with its
-  env coming only from the committed `app.env` (or `app.dev.env` with `APP_ENV=dev`).
+  or untracked, or if a gitignored env file matching `app/web/.env*`
+  exists -- publish only ever builds committed code, with its
+  env coming only from the committed `app.prod.env` (or `app.dev.env` with `APP_ENV=dev`).
 - Builds under `op run` with only `DOMAIN_NAME` and the `NEXT_PUBLIC_*` settings
   left in the environment (no AWS keys or Terraform variables), setting
   `NEXT_PUBLIC_SITE_URL` to the stack's `site_url` output, so the sitemap,
@@ -397,7 +404,7 @@ deploy workflow run, first). `publish` then:
   It also refuses if `index.html` or `404.html` is missing, or if `robots.txt`
   doesn't name this site's sitemap.
 - Snapshots the build output before uploading anything, so a concurrent
-  `pnpm build` elsewhere (such as `pnpm verify`) can't mirror
+  `pnpm build` elsewhere (such as `pnpm local:verify`) can't mirror
   a half-written tree onto the live site.
 - Uploads `_next/static/` with a one-year immutable cache, `media/` and `fonts/`
   with a one-day cache (plus a week of stale-while-revalidate), then everything

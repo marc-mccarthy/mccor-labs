@@ -209,13 +209,13 @@ test.describe('careers page', () => {
 
 for (const path of ['/privacy/', '/terms/']) {
   test.describe(`legal page ${path}`, () => {
-    test('one h1, no motion or effects, readable measure, visible TODOs @smoke', async ({
+    test('one h1, no motion or effects, readable measure, no TODOs @smoke', async ({
       page,
     }) => {
       await page.goto(path)
       await expect(page.locator('h1')).toHaveCount(1)
       await expect(page.locator('[data-reveal], canvas, video')).toHaveCount(0)
-      await expect(page.getByText(/TODO\(owner\)/).first()).toBeVisible()
+      await expect(page.getByText(/TODO\(owner\)/)).toHaveCount(0)
       const measures = await page.locator('article p').evaluateAll((paragraphs) =>
         paragraphs.map((p) => {
           const probe = document.createElement('span')

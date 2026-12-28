@@ -2,4 +2,4 @@
 terraform = "1.16.1"
 tflint = "0.64.0"
 trivy = "0.74.0"
-node = "24"
+node = "26"

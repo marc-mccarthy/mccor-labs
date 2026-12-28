@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx scripts/require-op-env.ts && next dev",
+    "deploy:local": "tsx scripts/require-op-env.ts && next dev",
     "build": "next build && tsx scripts/hash-assets.ts",
-    "start": "next start",
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:mutate": "stryker run",
     "test:e2e": "playwright test -c playwright.config.ts",
     "test:e2e:smoke": "playwright test -c playwright.config.ts --grep @smoke",
     "test:a11y": "playwright test -c playwright.config.ts tests/e2e/a11y.spec.ts",
@@ -34,6 +35,8 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/dom": "^10",
     "@testing-library/jest-dom": "^6",
@@ -44,6 +47,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^5",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^27",
     "lighthouse": "13.5.0",
     "sharp": "^0.35.5",

@@ -14,7 +14,6 @@ variable "PROJECT" {
 variable "ENV" {
   description = "Env tag on every resource, for cost allocation"
   type        = string
-  default     = "prod"
 }
 variable "ALERT_EMAIL" {
   description = "Email that receives budget alerts"

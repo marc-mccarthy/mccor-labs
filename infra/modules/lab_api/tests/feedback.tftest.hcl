@@ -97,8 +97,8 @@ run "feedback_function" {
   command = plan
 
   assert {
-    condition     = aws_lambda_function.feedback.runtime == "nodejs24.x" && tolist(aws_lambda_function.feedback.architectures) == tolist(["arm64"]) && aws_lambda_function.feedback.handler == "index.handler"
-    error_message = "feedback must be Node 24 on arm64"
+    condition     = aws_lambda_function.feedback.runtime == "nodejs26.x" && tolist(aws_lambda_function.feedback.architectures) == tolist(["arm64"]) && aws_lambda_function.feedback.handler == "index.handler"
+    error_message = "feedback must be Node 26 on arm64"
   }
 
   assert {

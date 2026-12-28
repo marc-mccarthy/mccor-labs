@@ -8,7 +8,10 @@ cat >"$tmp/op" <<'OP'
 #!/usr/bin/env bash
 set -euo pipefail
 for arg in "$@"; do
-  case $arg in --env-file=*) basename "${arg#--env-file=}" >"$OP_LOG" ;; esac
+  case $arg in
+    --env-file=*) basename "${arg#--env-file=}" >"$OP_LOG" ;;
+    --no-masking) : >"$OP_LOG.nomask" ;;
+  esac
 done
 while [ "$1" != "--" ]; do shift; done
 shift
@@ -27,10 +30,11 @@ fail() {
 }
 
 out=$(run APP_ENV=)
-[ "$(cat "$tmp/file")" = app.env ] || fail "no APP_ENV must read app.env"
+[ "$(cat "$tmp/file")" = app.prod.env ] || fail "no APP_ENV must read app.prod.env"
+[ -e "$tmp/file.nomask" ] || fail "op run must not mask output, or the hidden LAB_LIVE value 1 blanks every 1 printed"
 
 out=$(run APP_ENV=prod)
-[ "$(cat "$tmp/file")" = app.env ] || fail "APP_ENV=prod must read app.env"
+[ "$(cat "$tmp/file")" = app.prod.env ] || fail "APP_ENV=prod must read app.prod.env"
 
 out=$(run APP_ENV=dev)
 [ "$(cat "$tmp/file")" = app.dev.env ] || fail "APP_ENV=dev must read app.dev.env"

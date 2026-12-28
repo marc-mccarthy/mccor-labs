@@ -105,7 +105,7 @@ resource "aws_iam_role_policy" "contact" {
 resource "aws_lambda_function" "contact" {
   function_name    = "${var.name}-contact"
   role             = aws_iam_role.contact.arn
-  runtime          = "nodejs24.x"
+  runtime          = "nodejs26.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
   filename         = "${var.package_dir}/contact.zip"

@@ -2,9 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const ALLOWED: Record<string, number> = {
-  'legal.ts': 6,
-}
+const ALLOWED: Record<string, number> = {}
 
 function countPlaceholders(): Record<string, number> {
   const counts: Record<string, number> = {}

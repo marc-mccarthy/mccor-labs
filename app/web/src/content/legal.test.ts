@@ -310,3 +310,39 @@ describe('privacy document with Google Analytics on', () => {
     ).toContain('Google Analytics visit data: 14 months')
   })
 })
+
+describe('legal pages without owner placeholders', () => {
+  it('dates both pages', async () => {
+    const { terms } = await import('./legal')
+    expect(livePrivacy.updated).toBe('December 24, 2026')
+    expect(terms.updated).toBe('December 24, 2026')
+  })
+
+  it('says who we are and how to reach us, with no postal address line', () => {
+    const blocks = section('Who We Are').blocks
+    expect(blocks).toHaveLength(2)
+    expect(allText().join('\n')).not.toContain('Postal address')
+  })
+
+  it('opens the terms with the operator and nothing about a draft', async () => {
+    const { terms } = await import('./legal')
+    expect(terms.sections[0]?.blocks).toEqual([
+      {
+        kind: 'p',
+        text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company.',
+      },
+    ])
+  })
+
+  it('leaves the liability and governing law sections out until counsel supplies them', async () => {
+    const { terms } = await import('./legal')
+    expect(terms.sections.map((item) => item.heading)).toEqual([
+      'About These Terms',
+      'Using This Site',
+      'Information on This Site',
+      'Ownership',
+      'Your Information',
+      'Contact',
+    ])
+  })
+})

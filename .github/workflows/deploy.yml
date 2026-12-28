@@ -3,9 +3,6 @@ name: Deploy
 on:
   push:
     branches: [main, develop]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   workflow_dispatch:
     inputs:
       ref:
@@ -18,7 +15,7 @@ on:
         default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-deploy-${{ (github.ref_type != 'branch' || github.event.deleted) && format('noop-{0}', github.run_id) || (github.ref_name == 'main' && 'prod' || 'dev') }}
+  group: ${{ (github.ref_type != 'branch' || github.event.deleted) && format('noop-{0}', github.run_id) || (github.ref_name == 'main' && 'deploy-prod' || 'deploy-dev') }}
   cancel-in-progress: false
 
 permissions:
@@ -28,8 +25,32 @@ env:
   AWS_REGION: us-east-1
 
 jobs:
-  resolve:
+  changes:
+    name: Changed paths
     if: github.ref_type == 'branch' && !github.event.deleted
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+      infra: ${{ steps.paths.outputs.infra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ] && git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null; then
+            git diff --name-only --no-renames FETCH_HEAD HEAD | bash scripts/changed-paths.sh >>"$GITHUB_OUTPUT"
+          else
+            printf 'code=true\ninfra=true\n' >>"$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  resolve:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
@@ -49,15 +70,8 @@ jobs:
           REQUESTED: ${{ inputs.env }}
         run: bash scripts/resolve-env.sh "$BRANCH" "$REQUESTED" >>"$GITHUB_OUTPUT"
 
-  ci:
-    if: github.ref_type == 'branch' && !github.event.deleted
-    uses: ./.github/workflows/ci.yml
-    with:
-      ref: ${{ github.event.inputs.ref || github.sha }}
-      e2e: false
-
   build:
-    needs: [resolve, ci]
+    needs: resolve
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
@@ -82,7 +96,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '24'
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -F api build
@@ -120,7 +134,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  terraform:
+  apply:
+    name: Terraform plan and apply
     needs: [resolve, build]
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -145,9 +160,18 @@ jobs:
           name: api
           path: app/api/dist
       - run: test -f app/api/dist/contact.zip
+      - name: Tool versions
+        id: tools
+        run: |
+          set -euo pipefail
+          for tool in terraform; do
+            version=$(sed -n "s/^$tool = \"\(.*\)\"$/\1/p" .mise.toml)
+            test -n "$version" || { echo "::error::.mise.toml pins no $tool" >&2; exit 1; }
+            echo "$tool=$version" >>"$GITHUB_OUTPUT"
+          done
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
-          terraform_version: '1.16.1'
+          terraform_version: ${{ steps.tools.outputs.terraform }}
           terraform_wrapper: false
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
@@ -192,25 +216,25 @@ jobs:
           done
 
   deploy:
-    needs: [resolve, build, terraform]
+    needs: [resolve, build, apply]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
     env:
-      BUCKET: ${{ needs.terraform.outputs.site_bucket }}
-      DIST: ${{ needs.terraform.outputs.cloudfront_distribution_id }}
-      SITE: ${{ needs.terraform.outputs.site_url }}
+      BUCKET: ${{ needs.apply.outputs.site_bucket }}
+      DIST: ${{ needs.apply.outputs.cloudfront_distribution_id }}
+      SITE: ${{ needs.apply.outputs.site_url }}
     steps:
       - name: Check site URL
         env:
           BUILT: ${{ needs.build.outputs.site_url }}
-          APPLIED: ${{ needs.terraform.outputs.site_url }}
+          APPLIED: ${{ needs.apply.outputs.site_url }}
         run: test "$BUILT" = "$APPLIED"
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
-          role-to-assume: ${{ needs.terraform.outputs.deploy_role_arn }}
+          role-to-assume: ${{ needs.apply.outputs.deploy_role_arn }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -252,7 +276,7 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
           path: src
           sparse-checkout: |
-            app.env
+            app.prod.env
             app.dev.env
           sparse-checkout-cone-mode: false
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50

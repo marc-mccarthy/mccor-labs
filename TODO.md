@@ -19,7 +19,7 @@ their code is the reference (map under "Live lab plan" in that file).
   - A Markdown-only pull request skips `pnpm format:check` (`scripts/changed-paths.sh:8` skips `*.md`; `ci.yml:66` runs it only in `test`; `.prettierignore` does not exclude Markdown), so a badly formatted doc fails the next code pull request. Needs: nothing.
   - `pnpm deploy:prod` and `deploy:dev` (`package.json:27-28`) run `infra/deploy.sh`, which never builds the API (`grep -n 'api build' infra/deploy.sh` is empty), so they ship whatever is in `app/api/dist`. Needs: nothing; build first.
   - Clearing the `LAB_LIVE` field stops a laptop deploy: `infra/deploy.sh:35-43` rejects an empty setting and does not exempt `NEXT_PUBLIC_LAB_LIVE`, while the README says any value but `1` leaves the lab off. Needs: nothing.
-  - P2-T35 below still says to add the literal line `NEXT_PUBLIC_LAB_LIVE=1` to `app.prod.env`; `scripts/app-env.test.sh:18-19` rejects any line that is not an `op://` reference. Needs: nothing; reword the step to set the 1Password field.
+  - P2-T35 in `docs/plans/live-lab.md` still says to add the literal line `NEXT_PUBLIC_LAB_LIVE=1` to `app.prod.env`; `scripts/app-env.test.sh:18-19` rejects any line that is not an `op://` reference. Needs: nothing; reword the step to set the 1Password field.
 - Require the `gate` check on `develop`: no ruleset targets `develop` yet (`gh api repos/marc-mccarthy/mccor-labs/rulesets` lists only `main: develop only, merge commits`), so nothing blocks a merge whose tests failed. Needs: the owner's OK to add the ruleset once `.github/workflows/ci.yml` has run on a pull request.
 - Prove `ci.yml` and `deploy.yml` on GitHub: the pipeline was split into the two files on 2026-12-26 and neither has run there in this form, and `actionlint` is not installed, so both were only parsed as YAML. Needs: a pull request into `develop`, then a docs-only one, to see `gate` report both times.
 - First prod deploy on Node 26 and AWS provider 6.75.0: the four Lambdas move to `nodejs26.x` (`infra/modules/lab_api/*.tf`) and the root lock moved from 6.66.0. Only `terraform validate` and `terraform test` ran. Needs: the owner to read the plan in the deploy run before it applies.
@@ -131,7 +131,7 @@ accounts are planned for mid-January 2027.
   a new `mta-sts` host and certificate; low value at this mail volume).
 - Done on `feat/site-fixes`: any `.../index.html` now 301s to its directory in one hop, `www`
   included (`infra/modules/static_site/viewer_request.js.tftpl`, tests in
-  `tests/viewer_request.test.mjs`). Not fixing: unknown paths still 301 to a trailing slash before
+  `tests/viewer_request.test.ts`). Not fixing: unknown paths still 301 to a trailing slash before
   the 404; the function cannot see which pages exist without a route list kept in sync with the build.
 
 ## M4 Live lab

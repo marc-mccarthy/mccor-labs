@@ -49,7 +49,7 @@ their code is the reference (map under "Live lab plan").
 Found by the audit against `~/repos/CLAUDE.md`. Each needs the owner's call before it changes.
 
 - The repo is public (`gh repo view --json visibility`) and the standard says private. Rulesets only enforce on a public repo on the free plan. Needs: the owner's call.
-- `.github/workflows/ci.yml` has a `changes` job and a separate `e2e` job; the standard lists `branch-flow`, `test`, `terraform` and `gate`, with e2e inside `test`. Needs: the owner's call to fold them in or to change the standard; kept apart for now because e2e takes up to 30 minutes and runs beside the unit tests.
+- `.github/workflows/ci.yml` keeps a fifth job, `changes`, beside the standard's four: a job's `if` cannot read the changed files, so `changes` lists them for `test` and `terraform`. Needs: the owner's OK to name it in the standard (`~/repos/CLAUDE.md`).
 - `tflint` and `trivy` in CI now install the versions pinned in `.mise.toml` (0.64.0 and 0.74.0) in place of the actions' defaults, and that has not run on GitHub. Needs: the first pull request into `develop` that touches infra.
 - `AGENTS.md` has a fourth section, `## Antigravity (Gemini)`; the standard names three. Needs: the owner's call to keep it or fold its two rules into Conventions.
 - This file holds the live lab design and plan (from `## Live lab design` down) and a stale `## How this runs` that names the branch `feat/site-fixes`; the global rules put a plan in `docs/plans/`. Needs: the owner's OK to move the plan out and cut the stale section.

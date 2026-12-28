@@ -9,6 +9,6 @@ output "terraform_role_arn" {
 }
 
 output "terraform_dev_role_arn" {
-  description = "Role the CI terraform job assumes for the dev stack, from any branch other than main"
+  description = "Role the CI terraform job assumes for the dev stack, from the develop branch"
   value       = aws_iam_role.terraform_dev.arn
 }

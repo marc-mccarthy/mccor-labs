@@ -263,14 +263,14 @@ One signal decides everything: the repo has `origin/develop`. Hooks enforce what
   - [ ] ST4. Prove on a docs-only PR and an infra-only PR that `gate` reports.
 - [ ] T3. Settings as code (G1, G2, G3, G6, G8).
   - [ ] ST1. `gh-repo-settings` in `dotfiles`, with tests and `--check`.
-  - [ ] ST2. Export the live ruleset to `.github/settings/`; target `refs/heads/main`.
-  - [ ] ST3. Add `ruleset-develop.json`; apply after T2 is on `develop`.
+  - [x] ST2. Export the live ruleset to `.github/settings/`; target `refs/heads/main`. Exported as `ruleset-main.json`; it still targets the default branch.
+  - [x] ST3. Add `ruleset-develop.json`; apply after T2 is on `develop`. Applied on 2026-12-28, after `gate` first passed: pull requests only, `gate` required.
   - [ ] ST4. `gh-new-repo` calls the script.
 - [ ] T4. Run tests once (R2, R3, C3).
   - [x] ST1. The deploy chain no longer reruns the tests (commit `3f88909`). This landed before T3 ST3, out of the planned order: until the `develop` ruleset requires `gate`, nothing stops a red or unfinished pull request from merging and deploying. Apply T3 ST3 as soon as this branch's pull request reports `gate`.
   - [ ] ST2. Private queue name for non-deploy branches.
   - [ ] ST3. Harden `branch-flow.yml` (G5).
-- [ ] T5. Tighten AWS trust (S3, D2), with its test and text.
+- [x] T5. Tighten AWS trust (S3, D2), with its test and text.
 - [ ] T6. Claude Code (C1, C2, C3, C4, C6, C5), in `dotfiles`, each hook change with its tests.
   - [x] ST1. `git-guard.sh`: direct push, commit on `main` or `develop`, branch start point, `--admin`.
   - [x] ST2. `/merge-to-main`: no re-sync, fix and continue, batch sweep, release pinned to the checked commit.

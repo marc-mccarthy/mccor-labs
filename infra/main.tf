@@ -30,7 +30,7 @@ locals {
   cloudflare_zone_id = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
   hostnames          = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
   site_url           = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
-  ci_trust           = var.ENV == "dev" ? { test = "StringLike", ref = "refs/heads/*" } : { test = "StringEquals", ref = "refs/heads/main" }
+  ci_trust_ref       = var.ENV == "dev" ? "refs/heads/develop" : "refs/heads/main"
   with_evals         = local.has_domain && var.ENV == "prod"
   basic_auth         = var.BASIC_AUTH_USER == "" ? "" : base64encode("${var.BASIC_AUTH_USER}:${var.BASIC_AUTH_PASSWORD}")
   ses_identity_arn = (local.manage_zone

@@ -36,7 +36,6 @@ Found by the audit against `~/repos/CLAUDE.md`. Each needs the owner's call befo
 
 - The repo is public (`gh repo view --json visibility`) and the standard says private. Rulesets only enforce on a public repo on the free plan. Needs: the owner's call.
 - `.github/workflows/ci.yml` keeps a fifth job, `changes`, beside the standard's four: a job's `if` cannot read the changed files, so `changes` lists them for `test` and `terraform`. Needs: the owner's OK to name it in the standard (`~/repos/CLAUDE.md`).
-- `origin/main` and `origin/develop` cannot deploy, run Terraform or build until this branch is merged: their `app.env` and `app.dev.env` read the 1Password item `McCor Labs`, which was renamed `McCor Labs Old (replaced 2026-12-28)` and archived on 2026-12-28 at the owner's order (`git show origin/main:app.env`). Needs: the owner to ship this branch, or to have the item restored from the archive first.
 - `tflint` and `trivy` in CI now install the versions pinned in `.mise.toml` (0.64.0 and 0.74.0) in place of the actions' defaults, and that has not run on GitHub. Needs: the first pull request into `develop` that touches infra.
 - The repo secret `OP_SERVICE_ACCOUNT_TOKEN` was last set on 2026-10-16 (`gh secret list`); if its token has the standard 89-day life it expires about 2027-01-13 and deploys then fail. Needs: the owner to check the expiry and run `op_repo_token mccor-labs "McCor Labs"` before then.
 

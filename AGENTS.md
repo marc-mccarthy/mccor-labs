@@ -21,14 +21,10 @@ Created: 2026-10-05 · Last updated: 2026-12-27
 - This repo keeps no code comments. Add none (`//`, `/* */`, `#`, `<!-- -->`, JSDoc) and delete the ones you come across. Exempt: tool directives (shebang lines, `@vitest-environment`, `eslint-disable`, `use client`) and package.json `"//"` keys. Commented-out code: ask first. No lint rule backs this; review-only.
 - Color values come only from the `@theme` block in `app/web/src/styles/globals.css`. Read it. Never type a hex, rgb(), hsl() or oklch() value from memory. Shaders take color through uniforms fed from those tokens. If no token fits, stop and report the gap; do not invent a color or pick the nearest.
 - No text baked into images or SVG.
+- Antigravity (Gemini): never edit `.git` and never run git. Never call ask_question or wait for input; decide, then end the reply with `Ruling: <decision> (cost if wrong: <cost>)`.
 
 ## Gotchas
 
 - `pnpm -F web test` and `pnpm -F api test` start vitest in watch mode and do not exit. Use `pnpm test` or the `test:run` scripts.
 - `pnpm deploy:dev` and `pnpm deploy:prod` apply the stack from this machine with admin keys and no plan guard. Normal deploys run in CI.
 - A 1Password field that holds a short value such as `1` would blank every match in command output, so each `op run` whose output is read passes `--no-masking`.
-
-## Antigravity (Gemini)
-
-- Never edit `.git`. Never run git.
-- Never call ask_question or wait for input. Decide, then end the reply with `Ruling: <decision> (cost if wrong: <cost>)`.

@@ -390,8 +390,8 @@ deploy workflow run, first). `publish` then:
 
 - Refuses to build if anything under `app/`, `package.json`,
   `pnpm-lock.yaml`, `pnpm-workspace.yaml` or `.mise.toml` is uncommitted
-  or untracked, or if a gitignored env file matching `app/web/.env*` (such as
-  `.env.local`) exists -- publish only ever builds committed code, with its
+  or untracked, or if a gitignored env file matching `app/web/.env*`
+  exists -- publish only ever builds committed code, with its
   env coming only from the committed `app.prod.env` (or `app.dev.env` with `APP_ENV=dev`).
 - Builds under `op run` with only `DOMAIN_NAME` and the `NEXT_PUBLIC_*` settings
   left in the environment (no AWS keys or Terraform variables), setting

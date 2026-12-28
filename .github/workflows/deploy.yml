@@ -174,7 +174,7 @@ jobs:
           terraform_version: ${{ steps.tools.outputs.terraform }}
           terraform_wrapper: false
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ needs.resolve.outputs.tf_role_arn }}
           aws-region: ${{ env.AWS_REGION }}
@@ -232,7 +232,7 @@ jobs:
           BUILT: ${{ needs.build.outputs.site_url }}
           APPLIED: ${{ needs.apply.outputs.site_url }}
         run: test "$BUILT" = "$APPLIED"
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ needs.apply.outputs.deploy_role_arn }}
           aws-region: ${{ env.AWS_REGION }}

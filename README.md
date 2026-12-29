@@ -175,9 +175,9 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 ## Deploying
 
-A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
+A push to `main` or `develop` runs `.github/workflows/deploy.yml`, in three jobs: `guard`, `build` and `deploy`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
-1. builds the site (the tests ran on the pull request into `develop`, not here);
+1. checks the commit with `scripts/deploy-guard.mjs`, then builds the site. The tests ran on the pull request into `develop`; they run again here only when the merge changed the tested files;
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
 3. uploads the build to S3, invalidates CloudFront and checks the live site (on dev, with the password, and that requests without it get 401).
 
@@ -330,11 +330,13 @@ validate. GitHub runs everything slower, once each:
 - A pull request into `main` runs only the branch check, which fails unless the
   branch is `develop`. The tests already ran on the way into `develop`.
 - A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
-  or prod. It does not run the tests again.
+  or prod. It runs `pnpm check` and the script tests again only when the merge
+  commit holds different files from the ones the pull request tested.
 - `deploy.yml` starts with a `guard` job, `scripts/deploy-guard.mjs`. It asks
-  GitHub about the commit and refuses to deploy unless it is the merge commit of
-  a pull request into that branch whose `gate` check passed and, on `main`, whose
-  branch was `develop`. A redeploy of an older commit is checked the same way.
+  GitHub about the commit and refuses to deploy unless it is on that branch and
+  is the merge commit of a pull request into it whose `gate` check passed. On
+  `main` the pull request's branch must be `develop` and dev must have deployed
+  that commit. A redeploy of an older commit is checked the same way.
 - The push hook runs `scripts/pre-push-guard.mjs`, which refuses a push to
   `main` or `develop`.
 - Each job has a time limit, after which GitHub stops it. The test job takes 7
@@ -342,7 +344,7 @@ validate. GitHub runs everything slower, once each:
   stops at 45, because the first apply of a new copy waits on CloudFront and its
   certificate, which can take over half an hour.
 
-Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
+On a pull request, docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`. Every merge deploys, a docs-only one too. To run most of the site checks
 by hand:
 
 ```bash

@@ -1,6 +1,6 @@
 # TODO
 
-Created: 2026-10-17. Last update: 2026-12-28.
+Created: 2026-10-17. Last update: 2026-12-29.
 
 The one list of unfinished work for mccorlabs.com. The live lab (phase 2) design and plan are in
 `docs/plans/live-lab.md`.
@@ -14,13 +14,13 @@ their code is the reference (map under "Live lab plan" in that file).
 ## Pipeline and tooling follow-ups (added 2026-12-24)
 
 - Code review of this branch, 2026-12-24, findings still open (each re-checked 2026-12-28):
-  - A docs-only push can drop a waiting deploy: `deploy.yml:17-19` puts every push in `deploy-dev` or `deploy-prod`, and GitHub replaces a queued run in a group with a newer one, which then skips the deploy as docs-only. Needs: nothing; set the group on the deploy jobs, or diff against the last deployed commit.
-  - Redeploying a commit from before this branch fails: `deploy.yml:84,99,279` check out `inputs.ref` and read `.node-version` and `app.prod.env`, which `origin/main` does not have (`git ls-tree --name-only origin/main`). Needs: the owner's call: fall back to the old names, or say in the README that older commits roll back by a revert pull request.
+  - Redeploying a commit from before this branch fails: every job in `deploy.yml` checks out `inputs.ref` and read `.node-version` and `app.prod.env`, which `origin/main` does not have (`git ls-tree --name-only origin/main`). Needs: the owner's call: fall back to the old names, or say in the README that older commits roll back by a revert pull request.
   - A Markdown-only pull request skips `pnpm format:check` (`scripts/changed-paths.sh:8` skips `*.md`; `ci.yml:66` runs it only in `test`; `.prettierignore` does not exclude Markdown), so a badly formatted doc fails the next code pull request. Needs: nothing.
   - `pnpm deploy:prod` and `deploy:dev` (`package.json:27-28`) run `infra/deploy.sh`, which never builds the API (`grep -n 'api build' infra/deploy.sh` is empty), so they ship whatever is in `app/api/dist`. Needs: nothing; build first.
   - Clearing the `LAB_LIVE` field stops a laptop deploy: `infra/deploy.sh:35-43` rejects an empty setting and does not exempt `NEXT_PUBLIC_LAB_LIVE`, while the README says any value but `1` leaves the lab off. Needs: nothing.
   - P2-T35 in `docs/plans/live-lab.md` still says to add the literal line `NEXT_PUBLIC_LAB_LIVE=1` to `app.prod.env`; `scripts/app-env.test.sh:18-19` rejects any line that is not an `op://` reference. Needs: nothing; reword the step to set the 1Password field.
 - Require the `gate` check on `develop`: no ruleset targets `develop` yet (`gh api repos/marc-mccarthy/mccor-labs/rulesets` lists only `main: develop only, merge commits`), so nothing blocks a merge whose tests failed. Needs: the owner's OK to add the ruleset once `.github/workflows/ci.yml` has run on a pull request.
+- A retest at deploy skips the end-to-end suite: the `build` job in `deploy.yml` runs `pnpm check` and the script tests when the guard says `retest=true`, but not Playwright, whose `budgets` project needs the Google Chrome channel (`ci.yml:86` installs it on `ubuntu-latest`); whether it installs on the arm64 runner is not verified. Needs: one run of `playwright install chrome` on `ubuntu-24.04-arm`.
 - Prove `ci.yml` and `deploy.yml` on GitHub: the pipeline was split into the two files on 2026-12-26 and neither has run there in this form, and `actionlint` is not installed, so both were only parsed as YAML. Needs: a pull request into `develop`, then a docs-only one, to see `gate` report both times.
 - First prod deploy on Node 26 and AWS provider 6.75.0: the four Lambdas move to `nodejs26.x` (`infra/modules/lab_api/*.tf`) and the root lock moved from 6.66.0. Only `terraform validate` and `terraform test` ran. Needs: the owner to read the plan in the deploy run before it applies.
 - `app/web/src/content/legal.ts:347`: the terms title `'Terms'` mutated to `""` survives (`stryker run --mutate "src/content/legal.ts:347-358"`). Needs: nothing; assert the title in `legal.test.ts`.

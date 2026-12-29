@@ -179,7 +179,7 @@ A push to `main` or `develop` runs `.github/workflows/deploy.yml`, in three jobs
 
 1. checks the commit with `scripts/deploy-guard.mjs`, then builds the site. The tests ran on the pull request into `develop`; they run again here only when the merge changed the tested files;
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
-3. uploads the build to S3, invalidates CloudFront and checks the live site (on dev, with the password, and that requests without it get 401).
+3. uploads the build to S3, invalidates CloudFront and runs `scripts/smoke.sh` against the live site: the home page, `robots.txt`, an immutable font and `/status` must answer (on dev, with the password, and requests without it must get 401). `pnpm smoke:dev` and `pnpm smoke:prod` run the same check from your laptop.
 
 CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.prod.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
 

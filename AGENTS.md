@@ -16,6 +16,7 @@ Created: 2026-10-05 · Last updated: 2026-12-29
 - `node --test scripts/`: the tests for the two guard scripts. `node --test scripts/<name>.test.mjs` runs one.
 - `pnpm deploy:local`: run the site on this machine, with the dev settings.
 - `pnpm logs:dev`, `pnpm logs:prod`: tail the five Lambda logs of that copy, from the last 10 minutes on.
+- `pnpm smoke:dev`, `pnpm smoke:prod`: check the live site of that copy; changes nothing. `bash scripts/smoke.test.sh` tests the script.
 - `pnpm build`: build the site with the prod settings; `APP_ENV=dev` picks the dev settings.
 
 ## Conventions

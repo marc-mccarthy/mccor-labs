@@ -331,6 +331,12 @@ validate. GitHub runs everything slower, once each:
   branch is `develop`. The tests already ran on the way into `develop`.
 - A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
   or prod. It does not run the tests again.
+- `deploy.yml` starts with a `guard` job, `scripts/deploy-guard.mjs`. It asks
+  GitHub about the commit and refuses to deploy unless it is the merge commit of
+  a pull request into that branch whose `gate` check passed and, on `main`, whose
+  branch was `develop`. A redeploy of an older commit is checked the same way.
+- The push hook runs `scripts/pre-push-guard.mjs`, which refuses a push to
+  `main` or `develop`.
 
 Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
 by hand:

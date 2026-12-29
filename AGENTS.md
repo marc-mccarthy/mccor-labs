@@ -12,6 +12,7 @@ Created: 2026-10-05 · Last updated: 2026-12-27
 - `pnpm test:e2e`: the end-to-end suite. `pnpm -F web test:e2e:smoke` and `pnpm -F web test:a11y` run parts of it.
 - `pnpm test:mutate`: mutation testing for the site and the API.
 - `bash scripts/<name>.test.sh`: one shell test. `bash infra/tests/publish-guard.test.sh` tests the publish guard.
+- `node --test scripts/`: the tests for the two guard scripts. `node --test scripts/<name>.test.mjs` runs one.
 - `pnpm deploy:local`: run the site on this machine.
 - `pnpm logs:dev`, `pnpm logs:prod`: tail the four Lambda logs of that copy, from the last 10 minutes on.
 - `pnpm build`: build the site with the prod settings; `APP_ENV=dev` picks the dev settings.

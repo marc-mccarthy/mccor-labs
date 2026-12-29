@@ -69,6 +69,7 @@ jobs:
       - run: pnpm -F api lint
       - run: pnpm -F api exec tsc --noEmit
       - run: pnpm -F api test:run
+      - run: node --test scripts/
       - name: Playwright version
         id: playwright
         run: echo "version=$(pnpm -F web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"

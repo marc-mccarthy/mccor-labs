@@ -503,10 +503,19 @@ describe('deploy-guard.mjs as a workflow step', () => {
   function repo(changeOnMerge) {
     const dir = mkdtempSync(join(tmpdir(), 'deploy-guard-'))
     const git = (...args) =>
-      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
-        cwd: dir,
-        encoding: 'utf8',
-      }).stdout.trim()
+      spawnSync(
+        'git',
+        [
+          '-c',
+          'user.name=t',
+          '-c',
+          'user.email=t@example.com',
+          '-c',
+          'commit.gpgsign=false',
+          ...args,
+        ],
+        { cwd: dir, encoding: 'utf8' },
+      ).stdout.trim()
     git('init', '-q', '-b', 'develop')
     git('commit', '-q', '--allow-empty', '-m', 'base')
     git('checkout', '-q', '-b', 'feat')

@@ -240,12 +240,12 @@ The marketing site lives in `app/web`. It is a Next.js app that builds to plain
 static files, deployed to the same S3 bucket and CloudFront distribution as
 everything else here.
 
-Requirements: Node 26 (pinned in `.node-version` and `.mise.toml`), pnpm (any install; it switches
+Requirements: Node 26 (pinned in `.node-version`), pnpm (any install; it switches
 itself to the version pinned by `packageManager` in `package.json`), and the
 1Password CLI (`op`), signed in.
 
-Node comes from mise, so no `PATH` changes are needed. The committed `.mise.toml`
-pins node 26, terraform 1.16.1, tflint 0.64.0 and trivy 0.74.0. The git hooks put
+Node comes from mise, which reads `.node-version`, so no `PATH` changes are needed. The committed
+`.mise.toml` pins gitleaks 8.30.1, terraform 1.16.1, tflint 0.64.0 and trivy 0.74.0. The git hooks put
 `~/.local/share/mise/shims` on `PATH` themselves.
 
 ### Running it locally

@@ -337,6 +337,10 @@ validate. GitHub runs everything slower, once each:
   branch was `develop`. A redeploy of an older commit is checked the same way.
 - The push hook runs `scripts/pre-push-guard.mjs`, which refuses a push to
   `main` or `develop`.
+- Each job has a time limit, after which GitHub stops it. The test job takes 7
+  to 9 minutes and stops at 20. The Terraform apply takes about a minute and
+  stops at 45, because the first apply of a new copy waits on CloudFront and its
+  certificate, which can take over half an hour.
 
 Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
 by hand:

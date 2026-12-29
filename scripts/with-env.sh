@@ -21,6 +21,7 @@ if [ -z "${WITH_ENV_UNDER_OP:-}" ]; then
 fi
 
 unset WITH_ENV_UNDER_OP AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+if [ "${APP_ENV:-prod}" != dev ]; then unset DEV_DOMAIN_PASSWORD; fi
 while IFS= read -r name; do
   unset "$name"
 done < <(compgen -e | grep '^TF_VAR_' || true)

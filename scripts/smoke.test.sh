@@ -77,7 +77,7 @@ run() {
     ROBOTS='Sitemap: https://example.com/sitemap.xml' \
     FONT_CACHE='public, max-age=31536000, immutable' \
     STATUS_CODE=200 STATUS_BODY='{"ok":true,"stores":{"dynamodb":"ok"},"jobs":{"digest":null}}' \
-    LOCKED=no OPEN='' BASIC_AUTH_USER='' BASIC_AUTH_PASSWORD='' GITHUB_ACTIONS='' \
+    LOCKED=no OPEN='' APP_ENV='' DEV_DOMAIN_PASSWORD='' GITHUB_ACTIONS='' \
     "$@" bash "$script"
 }
 
@@ -124,7 +124,7 @@ refuses "a status with a text ok must fail" 'https://example.com/status is not o
 if run DOMAIN_NAME= >"$tmp/out" 2>&1; then fail "a missing DOMAIN_NAME must fail"; fi
 grep -q 'DOMAIN_NAME is not set' "$tmp/out" || fail "a missing DOMAIN_NAME must be named"
 
-dev=(HOST=dev.example.com DOMAIN_NAME=dev.example.com ROBOTS='Sitemap: https://dev.example.com/sitemap.xml' LOCKED=yes BASIC_AUTH_USER=dev BASIC_AUTH_PASSWORD=pw-123)
+dev=(HOST=dev.example.com DOMAIN_NAME=dev.example.com ROBOTS='Sitemap: https://dev.example.com/sitemap.xml' LOCKED=yes APP_ENV=dev DEV_DOMAIN_PASSWORD=pw-123)
 
 passes "a healthy locked site must pass with its password" "${dev[@]}"
 [ "$(grep -c '^yes' "$tmp/log")" = 5 ] || fail "every content request to a locked site must carry the password"
@@ -136,7 +136,7 @@ passes "in GitHub Actions the password and its token must be masked" "${dev[@]}"
 grep -qx '::add-mask::pw-123' "$tmp/out" || fail "the password must be masked"
 grep -qx "::add-mask::$token" "$tmp/out" || fail "the token must be masked"
 
-refuses "a wrong password must fail" 'https://dev.example.com/ returned 401, not 200' "${dev[@]}" BASIC_AUTH_PASSWORD=wrong
+refuses "a wrong password must fail" 'https://dev.example.com/ returned 401, not 200' "${dev[@]}" DEV_DOMAIN_PASSWORD=wrong
 refuses "a locked site whose pages are open must fail" 'https://dev.example.com/ without the password returned 200, not 401' \
   "${dev[@]}" OPEN='GET /'
 refuses "a locked site whose API is open must fail" 'POST https://dev.example.com/api/feedback without the password returned 202, not 401' \
@@ -144,7 +144,13 @@ refuses "a locked site whose API is open must fail" 'POST https://dev.example.co
 refuses "a locked site whose status is open must fail" 'https://dev.example.com/status without the password returned 200, not 401' \
   "${dev[@]}" OPEN='GET /status'
 
-if run "${dev[@]}" BASIC_AUTH_PASSWORD= >"$tmp/out" 2>&1; then fail "a user without a password must fail"; fi
-grep -q 'BASIC_AUTH_PASSWORD is not set' "$tmp/out" || fail "the missing password must be named"
+if run "${dev[@]}" DEV_DOMAIN_PASSWORD= >"$tmp/out" 2>&1; then fail "dev without its password must fail"; fi
+grep -q 'DEV_DOMAIN_PASSWORD is not set' "$tmp/out" || fail "the missing password must be named"
+
+for target in prod ''; do
+  passes "prod must send no password even when it is handed one (APP_ENV='$target')" APP_ENV="$target" DEV_DOMAIN_PASSWORD=pw-123
+  if grep -q '^yes' "$tmp/log"; then fail "prod must send no password"; fi
+  [ "$(grep -c . "$tmp/log")" = 5 ] || fail "prod must not be asked without a password"
+done
 
 [ -z "$(ls -A "$tmp/t")" ] || fail "the password header file must be removed"

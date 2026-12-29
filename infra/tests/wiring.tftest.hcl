@@ -90,7 +90,7 @@ run "prod_wiring" {
   }
 
   assert {
-    condition     = local.basic_auth == ""
+    condition     = local.dev_domain_password == ""
     error_message = "Prod must have no password."
   }
 }
@@ -102,8 +102,7 @@ run "dev_wiring" {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
     ZONE_NAME           = "example.com"
-    BASIC_AUTH_USER     = "dev"
-    BASIC_AUTH_PASSWORD = "0123456789abcdef"
+    DEV_DOMAIN_PASSWORD = "0123456789abcdef" # gitleaks:allow
   }
 
   override_data {
@@ -126,8 +125,21 @@ run "dev_wiring" {
   }
 
   assert {
-    condition     = local.basic_auth == base64encode("dev:0123456789abcdef")
-    error_message = "Dev must protect the site with its user and password."
+    condition     = nonsensitive(local.dev_domain_password) == "0123456789abcdef"
+    error_message = "Dev must protect the site with the dev domain password."
+  }
+}
+
+run "prod_ignores_the_dev_password" {
+  command = plan
+
+  variables {
+    DEV_DOMAIN_PASSWORD = "0123456789abcdef" # gitleaks:allow
+  }
+
+  assert {
+    condition     = nonsensitive(local.dev_domain_password) == ""
+    error_message = "Prod must never ask for a password, even when it is handed the dev one."
   }
 }
 

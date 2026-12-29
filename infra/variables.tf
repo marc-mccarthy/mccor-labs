@@ -40,31 +40,20 @@ variable "ZONE_NAME" {
   }
 }
 
-variable "BASIC_AUTH_USER" {
-  description = "User name for the password on every page and API path. Empty turns the password off. Required for dev."
-  type        = string
-  default     = ""
-
-  validation {
-    condition     = var.ENV != "dev" || var.BASIC_AUTH_USER != ""
-    error_message = "basic_auth_user is required for dev."
-  }
-}
-
-variable "BASIC_AUTH_PASSWORD" {
-  description = "Password that goes with basic_auth_user. Both set or both empty."
+variable "DEV_DOMAIN_PASSWORD" {
+  description = "Password the dev copy asks for on every page and API path, with any user name. Required for dev. Prod never uses it."
   type        = string
   default     = ""
   sensitive   = true
 
   validation {
-    condition     = (var.BASIC_AUTH_USER == "") == (var.BASIC_AUTH_PASSWORD == "")
-    error_message = "basic_auth_user and basic_auth_password must both be set or both be empty."
+    condition     = var.ENV != "dev" || var.DEV_DOMAIN_PASSWORD != ""
+    error_message = "DEV_DOMAIN_PASSWORD is required for dev."
   }
 
   validation {
-    condition     = var.BASIC_AUTH_PASSWORD == "" || length(var.BASIC_AUTH_PASSWORD) >= 16
-    error_message = "basic_auth_password must be at least 16 characters."
+    condition     = var.DEV_DOMAIN_PASSWORD == "" || length(var.DEV_DOMAIN_PASSWORD) >= 16
+    error_message = "DEV_DOMAIN_PASSWORD must be at least 16 characters."
   }
 }
 

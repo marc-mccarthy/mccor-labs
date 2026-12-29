@@ -55,8 +55,8 @@ resource "aws_cloudfront_function" "viewer_request" {
   runtime = "cloudfront-js-2.0"
   publish = true
   code = templatefile("${path.module}/viewer_request.js.tftpl", {
-    primary_host = try(lower(var.aliases[0]), "")
-    basic_auth   = var.basic_auth
+    primary_host        = try(lower(var.aliases[0]), "")
+    dev_domain_password = var.dev_domain_password
   })
 }
 
@@ -70,7 +70,7 @@ locals {
 
   api_origins = { for r in local.api_routes : r.origin_id => r }
 
-  password_protected = nonsensitive(var.basic_auth != "")
+  password_protected = nonsensitive(var.dev_domain_password != "")
 }
 
 resource "aws_cloudfront_response_headers_policy" "site" {

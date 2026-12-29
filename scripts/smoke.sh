@@ -3,7 +3,8 @@ set -euo pipefail
 site="https://${DOMAIN_NAME:?DOMAIN_NAME is not set}"
 attempts="${SMOKE_ATTEMPTS:-30}"
 pause="${SMOKE_PAUSE:-10}"
-user="${BASIC_AUTH_USER:-}"
+password=''
+if [ "${APP_ENV:-prod}" = dev ]; then password="${DEV_DOMAIN_PASSWORD:?DEV_DOMAIN_PASSWORD is not set}"; fi
 
 fail() {
   echo "::error::$1" >&2
@@ -13,10 +14,10 @@ fail() {
 header=$(mktemp)
 trap 'rm -f "$header"' EXIT
 auth=()
-if [ -n "$user" ]; then
-  token=$(printf '%s:%s' "$user" "${BASIC_AUTH_PASSWORD:?BASIC_AUTH_PASSWORD is not set}" | base64 | tr -d '\n')
+if [ -n "$password" ]; then
+  token=$(printf 'dev:%s' "$password" | base64 | tr -d '\n')
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    echo "::add-mask::$BASIC_AUTH_PASSWORD"
+    echo "::add-mask::$password"
     echo "::add-mask::$token"
   fi
   printf 'Authorization: Basic %s\n' "$token" >"$header"
@@ -50,7 +51,7 @@ fetch -I "$site$font" | grep -i '^cache-control:' | grep -q immutable ||
 status=$(fetch "$site/status") || fail "$site/status did not answer"
 jq -e '.ok == true' >/dev/null 2>&1 <<<"$status" || fail "$site/status is not ok: $status"
 
-if [ -n "$user" ]; then
+if [ -n "$password" ]; then
   page=$(code "$site/")
   api=$(code -X POST "$site/api/feedback")
   open=$(code "$site/status")

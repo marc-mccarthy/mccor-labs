@@ -248,6 +248,7 @@ jobs:
     env:
       TF_IN_AUTOMATION: 'true'
       TF_INPUT: '0'
+      TARGET: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -287,6 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           grep '^TF_VAR_' "$ENV_FILE" >"$RUNNER_TEMP/tf.env"
+          if [ "$TARGET" != dev ]; then sed -i '/^TF_VAR_DEV_DOMAIN_PASSWORD=/d' "$RUNNER_TEMP/tf.env"; fi
           op run --no-masking --env-file="$RUNNER_TEMP/tf.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN \
             terraform -chdir=infra plan -lock-timeout=10m -out="$RUNNER_TEMP/tfplan"
       - name: Plan summary
@@ -369,5 +371,6 @@ jobs:
           ENV_FILE: ${{ needs.guard.outputs.env_file }}
         run: |
           set -euo pipefail
-          grep -E '^(DOMAIN_NAME|BASIC_AUTH_USER|BASIC_AUTH_PASSWORD)=' "$ENV_FILE" >"$RUNNER_TEMP/smoke.env"
-          op run --no-masking --env-file="$RUNNER_TEMP/smoke.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN bash scripts/smoke.sh
+          grep '^DOMAIN_NAME=' "$ENV_FILE" >"$RUNNER_TEMP/smoke.env"
+          if [ "$TARGET" = dev ]; then grep '^DEV_DOMAIN_PASSWORD=' "$ENV_FILE" >>"$RUNNER_TEMP/smoke.env"; fi
+          op run --no-masking --env-file="$RUNNER_TEMP/smoke.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN APP_ENV="$TARGET" bash scripts/smoke.sh

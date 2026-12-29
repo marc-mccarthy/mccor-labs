@@ -24,15 +24,15 @@ provider "aws" {
 }
 
 locals {
-  has_domain         = var.DOMAIN_NAME != ""
-  manage_zone        = local.has_domain && var.ZONE_NAME == ""
-  zone_name          = local.manage_zone ? var.DOMAIN_NAME : var.ZONE_NAME
-  cloudflare_zone_id = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
-  hostnames          = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
-  site_url           = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
-  ci_trust_ref       = var.ENV == "dev" ? "refs/heads/develop" : "refs/heads/main"
-  with_evals         = local.has_domain && var.ENV == "prod"
-  basic_auth         = var.BASIC_AUTH_USER == "" ? "" : base64encode("${var.BASIC_AUTH_USER}:${var.BASIC_AUTH_PASSWORD}")
+  has_domain          = var.DOMAIN_NAME != ""
+  manage_zone         = local.has_domain && var.ZONE_NAME == ""
+  zone_name           = local.manage_zone ? var.DOMAIN_NAME : var.ZONE_NAME
+  cloudflare_zone_id  = local.manage_zone ? one(cloudflare_zone.this[*].id) : one(data.cloudflare_zone.parent[*].zone_id)
+  hostnames           = local.manage_zone ? [var.DOMAIN_NAME, "www.${var.DOMAIN_NAME}"] : [var.DOMAIN_NAME]
+  site_url            = local.has_domain ? "https://${var.DOMAIN_NAME}" : "https://${module.site.distribution_domain_name}"
+  ci_trust_ref        = var.ENV == "dev" ? "refs/heads/develop" : "refs/heads/main"
+  with_evals          = local.has_domain && var.ENV == "prod"
+  dev_domain_password = var.ENV == "dev" ? var.DEV_DOMAIN_PASSWORD : ""
   ses_identity_arn = (local.manage_zone
     ? one(module.mail[*].ses_identity_arn)
   : "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/${local.zone_name}")
@@ -83,12 +83,12 @@ module "lab_api" {
 }
 
 module "site" {
-  source            = "./modules/static_site"
-  name              = var.NAME
-  aliases           = local.has_domain ? local.hostnames : []
-  certificate_arn   = one(module.certificate[*].certificate_arn)
-  force_destroy     = !var.PROTECT_DATA
-  basic_auth        = local.basic_auth
-  api_origins       = local.has_domain ? module.lab_api[0].api_origins : []
-  api_function_arns = local.has_domain ? module.lab_api[0].function_arns : {}
+  source              = "./modules/static_site"
+  name                = var.NAME
+  aliases             = local.has_domain ? local.hostnames : []
+  certificate_arn     = one(module.certificate[*].certificate_arn)
+  force_destroy       = !var.PROTECT_DATA
+  dev_domain_password = local.dev_domain_password
+  api_origins         = local.has_domain ? module.lab_api[0].api_origins : []
+  api_function_arns   = local.has_domain ? module.lab_api[0].function_arns : {}
 }

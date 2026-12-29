@@ -43,8 +43,7 @@ export function runSmoke(
   const settings = {
     ...env,
     DOMAIN_NAME: SITE,
-    BASIC_AUTH_USER: '',
-    BASIC_AUTH_PASSWORD: '',
+    APP_ENV: 'prod',
     SMOKE_ATTEMPTS: '3',
   }
   return new Promise((resolve) => {

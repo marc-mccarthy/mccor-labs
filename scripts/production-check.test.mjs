@@ -158,23 +158,22 @@ describe('runSmoke', () => {
     return path
   }
 
-  it('resolves to nothing when the live check passes, and aims it at open prod with three tries', async () => {
+  it('resolves to nothing when the live check passes, and aims it at prod with three tries', async () => {
     const seen = join(dir, 'seen')
     const path = script(
       'pass.sh',
-      `printf '%s|%s|%s|%s|%s' "$DOMAIN_NAME" "$BASIC_AUTH_USER" "$BASIC_AUTH_PASSWORD" "$SMOKE_ATTEMPTS" "$KEPT" >"${seen}"`,
+      `printf '%s|%s|%s|%s' "$DOMAIN_NAME" "$APP_ENV" "$SMOKE_ATTEMPTS" "$KEPT" >"${seen}"`,
     )
     const env = {
       PATH: process.env.PATH,
       KEPT: 'yes',
       DOMAIN_NAME: 'dev.example.com',
-      BASIC_AUTH_USER: 'dev',
-      BASIC_AUTH_PASSWORD: 'pw',
+      APP_ENV: 'dev',
       SMOKE_ATTEMPTS: '30',
     }
     assert.equal(await runSmoke(path, env), '')
     const [said] = spawnSync('cat', [seen], { encoding: 'utf8' }).stdout.split('\n')
-    assert.equal(said, 'mccorlabs.com|||3|yes')
+    assert.equal(said, 'mccorlabs.com|prod|3|yes')
   })
 
   it('resolves to the last error line, without the GitHub prefix', async () => {

@@ -18,7 +18,7 @@
     "build:raw": "pnpm -F web build",
     "local:signature": "bash scripts/with-env.sh pnpm -F web signature",
     "local:signature-preview": "bash scripts/with-env.sh pnpm -F web signature:preview",
-    "test": "pnpm -F web test:run && pnpm -F api test:run && node --test scripts/",
+    "test": "pnpm -F web test:run && pnpm -F api test:run && node --test scripts/ infra/modules/static_site/tests/viewer_request.test.ts",
     "test:watch": "pnpm -F web test",
     "test:coverage": "pnpm -F web test:coverage && pnpm -F api test:coverage",
     "test:e2e": "pnpm -F web test:e2e",

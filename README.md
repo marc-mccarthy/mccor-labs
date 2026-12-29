@@ -264,8 +264,8 @@ check silently passes:
 test -f .git/hooks/pre-commit && echo "hooks installed"
 ```
 
-- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.prod.env`; `APP_ENV=dev pnpm deploy:local` reads `app.dev.env` instead.
-- `pnpm -F web deploy:local` refuses to start without the `app.prod.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
+- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. `pnpm deploy:local` always reads `app.dev.env`. `pnpm build` reads `app.prod.env`; `APP_ENV=dev pnpm build` reads `app.dev.env` instead.
+- `pnpm -F web deploy:local` refuses to start without the `app.dev.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
 - Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.prod.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
 - `pnpm deploy:local` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
 - A locked 1Password makes `pnpm build` fail with an `op` error, not a code error -- check that first before debugging the build.
@@ -346,9 +346,11 @@ Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate
 by hand:
 
 ```bash
+pnpm check
 pnpm local:verify
 ```
 
+`pnpm check` is the format check, lint, type-check and unit tests; the push hook runs it.
 `pnpm local:verify` is type-check, lint, format check, unit tests and the build. The
 end-to-end tests are separate:
 

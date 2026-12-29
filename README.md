@@ -198,6 +198,24 @@ deploy takes a while (certificate + CloudFront).
 If `terraform init` changes `infra/.terraform.lock.hcl` or
 `infra/bootstrap/.terraform.lock.hcl`, commit the change.
 
+## Rolling back
+
+```bash
+pnpm rollback:prod                          # prod: the merge before the newest one on main
+pnpm rollback:dev                           # dev: the same on develop
+bash scripts/rollback.sh main <sha>         # an earlier merge commit on main
+```
+
+Each starts the deploy workflow on that branch for the earlier merge commit, through the same
+deploy guard and plan guard as any deploy, so the plan guard still refuses to delete a resource
+that is not in `infra/destroy-allowlist.txt`. It does not undo a change to the data in DynamoDB.
+Afterwards, revert the bad merge on a branch and ship the revert the normal way:
+
+```bash
+git switch -c fix/revert-<what> origin/develop
+git revert -m 1 <merge commit>
+```
+
 ## Deleting
 
 The prod and dev copies of the main stack are removed from your laptop only: `deploy.sh` has no destroy action, and CI's plan guard blocks deletes. Remove dev first, because its records sit in prod's Cloudflare zone. Build the API packages first with `pnpm -F api build`; the apply and destroy steps hash them. Each site bucket refuses to be deleted while it holds files, so each block turns that protection off first, then destroys.

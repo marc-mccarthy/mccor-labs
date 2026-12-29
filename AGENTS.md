@@ -17,6 +17,7 @@ Created: 2026-10-05 · Last updated: 2026-12-29
 - `pnpm deploy:local`: run the site on this machine, with the dev settings.
 - `pnpm logs:dev`, `pnpm logs:prod`: tail the five Lambda logs of that copy, from the last 10 minutes on.
 - `pnpm smoke:dev`, `pnpm smoke:prod`: check the live site of that copy; changes nothing. `bash scripts/smoke.test.sh` tests the script.
+- `pnpm rollback:dev`, `pnpm rollback:prod`: start a deploy of the merge before the newest one on that branch. `bash scripts/rollback.sh <branch> <sha>` names the commit.
 - `pnpm build`: build the site with the prod settings; `APP_ENV=dev` picks the dev settings.
 
 ## Conventions

@@ -1,5 +1,5 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
+import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb'
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { mockClient } from 'aws-sdk-client-mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,9 +7,14 @@ import type { MarkRecord } from '../lib/digestQuery'
 import { createDigestHandler } from './digest'
 
 const ses = mockClient(SESv2Client)
+const ddb = mockClient(DynamoDBDocumentClient)
 const now = new Date('2026-10-12T13:00:00Z')
+const finished = new Date('2026-10-12T13:00:04Z')
 
-beforeEach(() => ses.reset())
+beforeEach(() => {
+  ses.reset()
+  ddb.reset()
+})
 
 function setup(records: MarkRecord[]) {
   const query = vi.fn().mockResolvedValue(records)
@@ -19,7 +24,7 @@ function setup(records: MarkRecord[]) {
     table: 'mccorlabs-lab',
     from: 'lab@mccorlabs.com',
     to: 'owner@mccorlabs.com',
-    now: () => now,
+    now: vi.fn().mockReturnValueOnce(now).mockReturnValue(finished),
     queryMarks: query,
   })
   return { handler, query }
@@ -63,5 +68,24 @@ describe('digest handler', () => {
     ses.on(SendEmailCommand).rejects(new Error('MessageRejected'))
     const { handler } = setup([])
     await expect(handler()).rejects.toThrow('MessageRejected')
+    expect(ddb.commandCalls(PutCommand)).toHaveLength(0)
+  })
+
+  it('records when it finished, after the email is sent', async () => {
+    ses.on(SendEmailCommand).resolves({ MessageId: 'm3' })
+    const { handler } = setup([])
+    await handler()
+    expect(ddb.commandCalls(PutCommand)).toHaveLength(1)
+    expect(ddb.commandCalls(PutCommand)[0]?.args[0].input).toEqual({
+      TableName: 'mccorlabs-lab',
+      Item: { pk: 'job#digest', finishedAt: '2026-10-12T13:00:04.000Z' },
+    })
+  })
+
+  it('rejects when the finish time cannot be recorded', async () => {
+    ses.on(SendEmailCommand).resolves({ MessageId: 'm4' })
+    ddb.on(PutCommand).rejects(new Error('AccessDenied'))
+    const { handler } = setup([])
+    await expect(handler()).rejects.toThrow('AccessDenied')
   })
 })

@@ -30,7 +30,7 @@ infra/
   tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
 app/
   web/                   <- the real site (Next.js static export)
-  api/                   <- the Lambda functions behind /api/* and the weekly digest, plus lab evals
+  api/                   <- the Lambda functions behind /api/* and /status, the weekly digest, plus lab evals
 scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm deploy:local and pnpm build), changed-paths.sh (which CI jobs a change needs), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
 .github/workflows/       <- ci.yml (pull requests: branch check, tests, Terraform checks, the gate), deploy.yml (pushes: main to prod, develop to dev), eval.yml (lab evals)
@@ -231,8 +231,14 @@ The site in `app/web` is already the real frontend: a Next.js static export,
 built and uploaded by the deploy workflow on every merge to `main` (prod) and
 `develop` (dev), or by `./infra/deploy.sh publish` from your laptop (see
 "Building and deploying" below). `app/api` holds the Lambda functions: the
-contact form, the lab and feedback behind `/api/*`, and a weekly digest that runs
-on a schedule. Visitors never log in; only dev sits behind a password.
+contact form, the lab and feedback behind `/api/*`, a weekly digest that runs
+on a schedule, and `GET /status`. Visitors never log in; only dev sits behind a password.
+
+`GET /status` needs no sign-in on prod and returns
+`{ "ok": true, "stores": { "dynamodb": "ok" }, "jobs": { "digest": "<time>" } }`: whether
+the lab table answers, and when the weekly digest last finished (`null` until its first
+run; the digest writes that time as its last step). A table that does not answer gives
+`"error"`, `ok` false and HTTP 503. It holds no user data and no secret.
 
 ## The website
 

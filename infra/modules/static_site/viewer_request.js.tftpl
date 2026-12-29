@@ -13,7 +13,7 @@ function handler(event) {
         headers: { 'www-authenticate': { value: 'Basic realm="dev", charset="UTF-8"' } }
       };
     }
-    if (request.uri.startsWith('/api/')) {
+    if (request.uri.startsWith('/api/') || request.uri === '/status') {
       delete request.headers.authorization;
       return request;
     }

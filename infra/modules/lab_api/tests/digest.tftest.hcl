@@ -174,8 +174,8 @@ run "digest_policy" {
   }
 
   assert {
-    condition     = length(local.digest_policy.Statement) == 3 && alltrue([for s in local.digest_policy.Statement : s.Effect == "Allow"])
-    error_message = "The digest policy must be three Allow statements."
+    condition     = length(local.digest_policy.Statement) == 4 && alltrue([for s in local.digest_policy.Statement : s.Effect == "Allow"])
+    error_message = "The digest policy must be four Allow statements."
   }
 
   assert {
@@ -192,12 +192,19 @@ run "digest_policy" {
   }
 
   assert {
-    condition = alltrue([
+    condition = anytrue([
       for s in local.digest_policy.Statement :
-      alltrue([for r in s.Resource : r == "arn:aws:dynamodb:us-east-1:111111111111:table/t-lab/index/marks"])
-      if anytrue([for a in s.Action : startswith(a, "dynamodb:")])
+      s.Sid == "Finished" && s.Action == ["dynamodb:PutItem"] && s.Resource == ["arn:aws:dynamodb:us-east-1:111111111111:table/t-lab"] && s.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["job#digest"]
     ])
-    error_message = "Every digest DynamoDB grant must target the marks index only."
+    error_message = "The digest may write only its own finish record, job#digest, to the one table."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for s in local.digest_policy.Statement : s.Action
+      if anytrue([for a in s.Action : startswith(a, "dynamodb:")])
+    ])) == toset(["dynamodb:Query", "dynamodb:PutItem"])
+    error_message = "The digest's only DynamoDB grants are Query on the marks index and PutItem on its finish record."
   }
 
   assert {

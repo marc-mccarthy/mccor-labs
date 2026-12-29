@@ -126,6 +126,23 @@ test('password on: an API request with credentials passes unchanged, minus the c
   assert.equal(result.headers.authorization, undefined);
 });
 
+test('password on: /status without credentials gets 401', () => {
+  assert.equal(run(locked, 'dev.example.com', '/status', undefined).statusCode, 401);
+});
+
+test('password on: /status with credentials passes unchanged, minus the credentials', () => {
+  const result = run(locked, 'dev.example.com', '/status', undefined, `Basic ${secret}`);
+  assert.equal(result.statusCode, undefined);
+  assert.equal(result.uri, '/status');
+  assert.equal(result.headers.authorization, undefined);
+});
+
+test('password on: a page whose path only starts with /status is still a page', () => {
+  const result = run(locked, 'dev.example.com', '/status-page', undefined, `Basic ${secret}`);
+  assert.equal(result.statusCode, 301);
+  assert.equal(result.headers.location.value, 'https://dev.example.com/status-page/');
+});
+
 test('password off: a request without credentials is served as before', () => {
   const result = run(handler, 'example.com', '/services/', undefined);
   assert.equal(result.statusCode, undefined);

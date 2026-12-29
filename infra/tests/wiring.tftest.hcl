@@ -85,7 +85,7 @@ run "prod_wiring" {
   }
 
   assert {
-    condition     = toset(keys(module.lab_api[0].function_arns)) == toset(["contact", "feedback", "lab"])
+    condition     = toset(keys(module.lab_api[0].function_arns)) == toset(["contact", "feedback", "lab", "status"])
     error_message = "The site must get every lab API endpoint."
   }
 

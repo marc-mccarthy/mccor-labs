@@ -25,6 +25,9 @@ pre-commit:
 pre-push:
   parallel: false
   commands:
+    branch:
+      run: PATH=$HOME/.local/share/mise/shims:$PATH node scripts/pre-push-guard.mjs
+      use_stdin: true
     typecheck:
       run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm -F web exec tsc --noEmit
       fail_text: 'Type errors. Fix before pushing.'

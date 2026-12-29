@@ -3,11 +3,11 @@ pre-commit:
   commands:
     format:
       glob: '*.{ts,tsx,css,json,md,yml,yaml}'
-      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm prettier --write {staged_files}
+      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm exec prettier --write {staged_files}
       stage_fixed: true
     lint:
       glob: '*.{ts,tsx}'
-      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm eslint --fix --no-warn-ignored {staged_files}
+      run: PATH=$HOME/.local/share/mise/shims:$PATH pnpm exec eslint --fix --no-warn-ignored {staged_files}
       stage_fixed: true
     gitleaks:
       run: PATH=$HOME/.local/share/mise/shims:$PATH gitleaks git --pre-commit --staged --redact --no-banner

@@ -2,6 +2,43 @@ version: 2
 updates:
   - package-ecosystem: 'github-actions'
     directory: '/'
-    target-branch: 'develop'
     schedule:
-      interval: 'weekly'
+      interval: 'monthly'
+    cooldown:
+      default-days: 7
+    rebase-strategy: 'disabled'
+    groups:
+      actions:
+        applies-to: version-updates
+        update-types: ['minor', 'patch']
+      actions-security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'monthly'
+    cooldown:
+      default-days: 7
+    rebase-strategy: 'disabled'
+    groups:
+      packages:
+        applies-to: version-updates
+        update-types: ['minor', 'patch']
+      packages-security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: 'terraform'
+    directories: ['/infra', '/infra/bootstrap']
+    schedule:
+      interval: 'monthly'
+    cooldown:
+      default-days: 7
+    rebase-strategy: 'disabled'
+    groups:
+      providers:
+        applies-to: version-updates
+        update-types: ['minor', 'patch']
+      providers-security:
+        applies-to: security-updates
+        patterns: ['*']

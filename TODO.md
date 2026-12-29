@@ -34,7 +34,7 @@ their code is the reference (map under "Live lab plan" in that file).
 Found by the audit against `~/repos/CLAUDE.md`. Each needs the owner's call before it changes.
 
 - `tflint` and `trivy` in CI now install the versions pinned in `.mise.toml` (0.64.0 and 0.74.0) in place of the actions' defaults, and that has not run on GitHub. Needs: the first pull request into `develop` that touches infra.
-- The repo secret `OP_SERVICE_ACCOUNT_TOKEN` was last set on 2026-10-16 (`gh secret list`); if its token has the standard 89-day life it expires about 2027-01-13 and deploys then fail. The repo variable `OP_TOKEN_EXPIRES` is not set (`gh variable list` is empty), so neither the deploy nor the daily check can warn. Needs: the owner to run `op_repo_token mccor-labs "McCor Labs"`, which renews the token and sets the variable.
+- `op_repo_token` does not set the repo variable `OP_TOKEN_EXPIRES`, though `~/repos/CLAUDE.md` ("CI access") says it does: `grep -c OP_TOKEN_EXPIRES ~/repos/dotfiles/thegoods/.config/zsh/03-config/functions/23-op-repo-token.zsh` prints 0. The token was renewed on 2026-12-29 and the variable set by hand to `2027-03-28` (89 days). Needs: the owner's call in `dotfiles`: make the helper set it, or change the standard. The October service account, also named `McCor Labs`, is still live until it expires; revoke it in 1Password web, Developer, Service Accounts.
 - GitHub settings differ from the standard (`gh api repos/marc-mccarthy/mccor-labs`): the default branch is `main`, squash and rebase merges are allowed, and Dependabot alerts and security updates are off. Needs: the owner to say ship; they are set right after the merge.
 
 ## Domain and store setup (added 2026-12-24)

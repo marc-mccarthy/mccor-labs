@@ -367,11 +367,12 @@ runs with WebGL off, so pages show each scene's static fallback: CI has no GPU,
 and drawing the 3D scenes in software starves the page. Only tests tagged
 `@scene` run with WebGL on, in the `scenes` project; tag a test `@scene` when it
 needs a scene to render. The `budgets` project
-(`budgets.spec.ts`, in the full suite but not the smoke subset) runs on the
-Google Chrome channel instead. On a fresh machine, install both first:
+(`budgets.spec.ts` and `contact-budgets.spec.ts`, in the full suite but not the
+smoke subset) runs on Playwright's full Chromium build, never the Google Chrome
+channel, so it runs on the arm64 CI runner. On a fresh machine, install it first:
 
 ```bash
-pnpm exec playwright install chromium chrome
+pnpm exec playwright install chromium
 ```
 
 Chromium goes into the shared `~/Library/Caches/ms-playwright/` cache, not into

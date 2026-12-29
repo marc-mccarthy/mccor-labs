@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { EMPTY_ANSWERS, QUESTION_KEYS, classifyStep } from '@/content/lab/rubric'
@@ -6,7 +6,7 @@ import { encodeLabResult, toLabResult } from '@/lib/labResult'
 
 import { builtWithEndpoint, gotoQuiet } from './support'
 
-test.use({ browserName: 'chromium', channel: 'chrome' })
+test.use({ ...devices['Desktop Chrome'], channel: 'chromium' })
 
 const CLS_MAX = 0.1
 const INP_MAX_MS = process.env.CI ? 600 : 200

@@ -1,12 +1,12 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { ROUTES, gotoQuiet } from './support'
 
-test.use({ browserName: 'chromium', channel: 'chrome' })
+test.use({ ...devices['Desktop Chrome'], channel: 'chromium' })
 
 const CLS_MAX = 0.1
 const INP_MAX_MS = process.env.CI ? 600 : 200

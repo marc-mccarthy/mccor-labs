@@ -140,7 +140,7 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   2. Merging into `develop` deploys dev.
   3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
   4. Nothing is pushed back to `develop`. It stays one merge commit per release behind `main`; those commits carry no changes of their own, because `main` only ever receives `develop`, so the next round cannot conflict.
-- The `Only develop merges into main` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
+- The `gate` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
 - The repo is private on GitHub Free, where GitHub enforces no branch rules. What holds the flow: the push hook and the `git-guard.sh` hook refuse a direct push to `main` or `develop`, the `gate` check fails a pull request into `main` from any branch but `develop`, and the deploy guard refuses a commit that did not come through a passed pull request.
 - The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - DNS is Cloudflare only: the name servers moved there on 2026-12-16. The CAA records also allow `pki.goog` and `ssl.com`, for Cloudflare's own certificates. Every website and mail record is DNS-only, never proxied. Each stack's certificate validates through its Cloudflare records, and an alarm on the alerts topic fires if it is under 30 days from expiry.
@@ -318,17 +318,18 @@ validate. GitHub runs everything slower, once each:
 - A pushed feature branch runs nothing on GitHub until it has a PR.
 - Two workflows, split by when they run: `.github/workflows/ci.yml` on every pull
   request and `.github/workflows/deploy.yml` on a push to `develop` or `main`.
-- A pull request into `develop` runs the site and API lint, type-check and unit
-  tests, and the full end-to-end, accessibility and budget suite. A change to
-  only Markdown or `docs/` skips them.
+- `ci.yml` is one job, `gate`, and it always reports. The deploy guard accepts
+  only a `gate` that passed.
+- On a pull request into `develop`, `gate` scans the new commits with gitleaks,
+  then runs `pnpm check` (format check, lint, type-check, unit tests), the script
+  tests and the full end-to-end, accessibility and budget suite. A change to
+  only Markdown or `docs/` runs the gitleaks scan alone.
 - A pull request into `develop` that touches `infra/`, the deploy scripts or the
-  settings files also runs the Terraform job: format, validate, tflint, the
-  Terraform tests in every module, the script tests and a trivy scan.
-  `scripts/changed-paths.sh` decides which of these jobs a change needs.
-- The `gate` job always reports on a pull request and fails if a job it waits
-  for failed. It is the one check to require on `develop`.
-- A pull request into `main` runs only the branch check, which fails unless the
-  branch is `develop`. The tests already ran on the way into `develop`.
+  settings files also runs the Terraform steps: format, validate, tflint, a
+  trivy scan and the Terraform tests in every module.
+  `scripts/changed-paths.sh` decides which steps a change needs.
+- On a pull request into `main`, `gate` fails unless the branch is `develop` and
+  runs nothing else. The tests already ran on the way into `develop`.
 - A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
   or prod. It runs `pnpm check` and the script tests again only when the merge
   commit holds different files from the ones the pull request tested.
@@ -339,12 +340,12 @@ validate. GitHub runs everything slower, once each:
   that commit. A redeploy of an older commit is checked the same way.
 - The push hook runs `scripts/pre-push-guard.mjs`, which refuses a push to
   `main` or `develop`.
-- Each job has a time limit, after which GitHub stops it. The test job takes 7
-  to 9 minutes and stops at 20. The Terraform apply takes about a minute and
+- Each job has a time limit, after which GitHub stops it. The `gate` job stops at
+  25 minutes. The deploy job's Terraform apply takes about a minute and the job
   stops at 45, because the first apply of a new copy waits on CloudFront and its
   certificate, which can take over half an hour.
 
-On a pull request, docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`. Every merge deploys, a docs-only one too. To run most of the site checks
+On a pull request, docs-only changes (`*.md`, `docs/`) run only the gitleaks scan in `gate`. Every merge deploys, a docs-only one too. To run most of the site checks
 by hand:
 
 ```bash

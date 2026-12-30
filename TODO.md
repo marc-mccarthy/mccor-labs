@@ -7,20 +7,15 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 ## Pipeline and tooling
 
 - Prod can take a commit dev never deployed: `scripts/deploy-guard.mjs:98` accepts any successful `deploy` check on develop's head commit, and a `pnpm rollback:dev` run records its check there though it deployed an older commit. Needs: the owner's choice: let the guard read workflow runs (`actions: read`, a change to the standard's guard), or accept it.
-- A Markdown-only pull request skips `pnpm format:check` (`scripts/changed-paths.sh:8`), so a badly formatted doc fails the next code pull request. Needs: nothing.
-- `pnpm deploy:prod` and `deploy:dev` never build the API (`grep -n 'api build' infra/deploy.sh` is empty), so they ship whatever is in `app/api/dist`. Needs: nothing.
-- An empty `LAB_LIVE` field stops a laptop deploy (`infra/deploy.sh` rejects an empty setting), while the README says any value but `1` leaves the lab off. Needs: nothing.
 - `README.md` reads like a template in places: `## Where this goes`, `## Your real frontend` repeating `## The website`, `example.com` in the intro, and a file tour under `## Layout`. Needs: the owner's OK to delete those sections.
 
 ## Tests
 
-- `pnpm test:mutate` has never run in full: only `app/api/src/lib/ulid.ts` (92.59%) and `app/web/src/lib/cn.ts` (83.33%). Needs: nothing.
-- Surviving mutants: `app/api/src/lib/ulid.ts:12` and `:18`, `app/web/src/lib/cn.ts:8`, and the terms title at `app/web/src/content/legal.ts:347`. Needs: nothing; add the tests.
-- The start-up code of `app/api/src/handlers/digest.ts` has no test (12 mutants with no coverage under `stryker run --mutate src/handlers/digest.ts`). Needs: nothing.
+- `pnpm test:mutate` has never run in full; only single files have been checked. Needs: the owner to ask for the full run, which is long.
 
 ## Site and infra
 
-- The CSP is still report-only (`infra/modules/static_site/main.tf:104`), though `app/web/tests/e2e/csp.spec.ts` passes on all 12 routes. Needs: nothing; switch the header to enforced.
+- The CSP is still report-only (`infra/modules/static_site/main.tf:104`), though `app/web/tests/e2e/csp.spec.ts` passes on all 12 routes. Needs: the owner's go to enforce it on the live site.
 - `security.txt` `Expires` is build time plus 180 days, so it goes stale if no deploy runs for 180 days. Needs: the owner's call on a scheduled monthly deploy.
 
 ## Domain and store setup

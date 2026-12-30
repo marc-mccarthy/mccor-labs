@@ -183,7 +183,7 @@ A push to `main` or `develop` runs `.github/workflows/deploy.yml`, in three jobs
 
 CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.prod.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
 
-From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass. Build the API packages first with `pnpm -F api build`; Terraform hashes them:
+From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass. `pnpm deploy:prod` and `pnpm deploy:dev` build the API packages first; when you call `deploy.sh` yourself, run `pnpm -F api build` before it, because Terraform hashes them:
 
 ```bash
 ./infra/deploy.sh plan           # preview only

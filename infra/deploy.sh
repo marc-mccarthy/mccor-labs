@@ -33,7 +33,7 @@ while IFS= read -r name; do
 done < <(sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$SETTINGS")
 for name in "${SETTING_NAMES[@]}"; do
   case $name in
-    TF_VAR_ZONE_NAME) continue ;;
+    TF_VAR_ZONE_NAME | NEXT_PUBLIC_LAB_LIVE) continue ;;
     TF_VAR_DEV_DOMAIN_PASSWORD | DEV_DOMAIN_PASSWORD)
       if [[ "${APP_ENV:-prod}" != dev ]]; then
         unset "$name"

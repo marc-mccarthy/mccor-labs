@@ -1,8 +1,8 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb'
+import { DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { mockClient } from 'aws-sdk-client-mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MarkRecord } from '../lib/digestQuery'
 import { createDigestHandler } from './digest'
 
@@ -87,5 +87,55 @@ describe('digest handler', () => {
     ddb.on(PutCommand).rejects(new Error('AccessDenied'))
     const { handler } = setup([])
     await expect(handler()).rejects.toThrow('AccessDenied')
+  })
+})
+
+describe('digest entry point', () => {
+  const settings = {
+    TABLE_NAME: 'dev-lab',
+    DIGEST_FROM: 'from@example.com',
+    DIGEST_TO: 'to@example.com',
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  function stub(values: Record<string, string>) {
+    for (const [name, value] of Object.entries(values)) vi.stubEnv(name, value)
+  }
+
+  it.each(Object.keys(settings))('refuses to start without %s', async (name) => {
+    stub({ ...settings, [name]: '' })
+    const { handler: entry } = await import('./digest')
+    expect(() => entry()).toThrow(`${name} is not set`)
+  })
+
+  it('reads its table and addresses from the environment, once', async () => {
+    stub(settings)
+    ddb.on(QueryCommand).resolves({ Items: [] })
+    ses.on(SendEmailCommand).resolves({ MessageId: 'm5' })
+    const { handler: entry } = await import('./digest')
+    expect(await entry()).toEqual({ total: 0 })
+    stub({ TABLE_NAME: '', DIGEST_FROM: '', DIGEST_TO: '' })
+    expect(await entry()).toEqual({ total: 0 })
+    const mail = ses.commandCalls(SendEmailCommand).map((call) => call.args[0].input)
+    expect(mail.map((input) => input.FromEmailAddress)).toEqual([
+      'from@example.com',
+      'from@example.com',
+    ])
+    expect(mail.map((input) => input.Destination?.ToAddresses)).toEqual([
+      ['to@example.com'],
+      ['to@example.com'],
+    ])
+    expect(
+      ddb.commandCalls(QueryCommand).map((call) => call.args[0].input.TableName),
+    ).toEqual(['dev-lab', 'dev-lab'])
+    const finished = ddb.commandCalls(PutCommand).map((call) => call.args[0].input)
+    expect(finished.map((input) => input.TableName)).toEqual(['dev-lab', 'dev-lab'])
+    expect(Date.parse(String(finished[0]?.Item?.finishedAt))).toBeGreaterThan(
+      Date.parse('2026-01-01T00:00:00Z'),
+    )
   })
 })

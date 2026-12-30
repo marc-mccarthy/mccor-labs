@@ -22,6 +22,13 @@ locals {
         Resource = ["${aws_dynamodb_table.lab.arn}/index/marks"]
       },
       {
+        Sid       = "Finished"
+        Effect    = "Allow"
+        Action    = ["dynamodb:PutItem"]
+        Resource  = [aws_dynamodb_table.lab.arn]
+        Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["job#digest"] } }
+      },
+      {
         Sid       = "Mail"
         Effect    = "Allow"
         Action    = ["ses:SendEmail"]

@@ -1,0 +1,64 @@
+name: Production check
+
+on:
+  schedule:
+    - cron: '17 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-check
+  cancel-in-progress: false
+
+jobs:
+  production-check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      EXPIRES: ${{ vars.OP_TOKEN_EXPIRES }}
+      REPORT: production-check.md
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - name: Check production
+        id: check
+        timeout-minutes: 5
+        run: |
+          set +e
+          node scripts/production-check.mjs "$REPORT"
+          echo "code=$?" >>"$GITHUB_OUTPUT"
+      - name: Open, update or close the production-check issue
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          set -euo pipefail
+          label=production-check
+          gh label create "$label" --color B60205 --description "Opened by the daily production check" --force >/dev/null
+          number=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+          if [ "$CODE" = 0 ]; then
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "Every check passes again ($RUN_URL)."
+              gh issue close "$number"
+            fi
+            exit 0
+          fi
+          if [ "$CODE" != 1 ] || [ ! -s "$REPORT" ]; then
+            printf 'The production check could not run (exit %s). See %s.\n' "$CODE" "$RUN_URL" >"$REPORT"
+          fi
+          if [ -z "$number" ]; then
+            gh issue create --title "Production check: problems found" --label "$label" --assignee "$OWNER" --body-file "$REPORT"
+          elif [ "$(gh issue view "$number" --json body --jq .body)" != "$(cat "$REPORT")" ]; then
+            gh issue edit "$number" --body-file "$REPORT"
+            gh issue comment "$number" --body "The problems changed; the issue now lists the current ones ($RUN_URL)."
+          fi

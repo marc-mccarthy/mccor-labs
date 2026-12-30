@@ -6,8 +6,6 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 
 ## Pipeline and tooling
 
-- `op_repo_token` does not set `OP_TOKEN_EXPIRES`, though `~/repos/CLAUDE.md` says it does (`grep -c OP_TOKEN_EXPIRES ~/repos/dotfiles/thegoods/.config/zsh/03-config/functions/23-op-repo-token.zsh` prints 0). Needs: the owner's call in `dotfiles`.
-- The October 1Password service account `McCor Labs` is still live. Needs: the owner to revoke it in 1Password web, Developer, Service Accounts.
 - A Markdown-only pull request skips `pnpm format:check` (`scripts/changed-paths.sh:8`), so a badly formatted doc fails the next code pull request. Needs: nothing.
 - `pnpm deploy:prod` and `deploy:dev` never build the API (`grep -n 'api build' infra/deploy.sh` is empty), so they ship whatever is in `app/api/dist`. Needs: nothing.
 - An empty `LAB_LIVE` field stops a laptop deploy (`infra/deploy.sh` rejects an empty setting), while the README says any value but `1` leaves the lab off. Needs: nothing.

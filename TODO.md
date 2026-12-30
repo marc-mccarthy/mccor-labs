@@ -6,7 +6,6 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 
 ## Pipeline and tooling
 
-- Ship `feat/deploy-guards`: until it merges, dev keeps its old password and a deploy of any older commit fails (`git show origin/develop:app.dev.env | grep -c BASIC_AUTH` prints 2; those 1Password fields are deleted). Needs: the owner to say ship.
 - `op_repo_token` does not set `OP_TOKEN_EXPIRES`, though `~/repos/CLAUDE.md` says it does (`grep -c OP_TOKEN_EXPIRES ~/repos/dotfiles/thegoods/.config/zsh/03-config/functions/23-op-repo-token.zsh` prints 0). Needs: the owner's call in `dotfiles`.
 - The October 1Password service account `McCor Labs` is still live. Needs: the owner to revoke it in 1Password web, Developer, Service Accounts.
 - A Markdown-only pull request skips `pnpm format:check` (`scripts/changed-paths.sh:8`), so a badly formatted doc fails the next code pull request. Needs: nothing.

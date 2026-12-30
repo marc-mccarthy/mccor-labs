@@ -36,8 +36,8 @@ variable "api_function_arns" {
   default     = {}
 }
 
-variable "basic_auth" {
-  description = "base64 of user:password. When set, every page and API path asks for that password. Empty leaves the site open."
+variable "dev_domain_password" {
+  description = "When set, every page and API path asks for this password, with any user name. Empty leaves the site open."
   type        = string
   default     = ""
   sensitive   = true

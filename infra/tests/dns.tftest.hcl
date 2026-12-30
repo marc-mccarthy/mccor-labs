@@ -122,8 +122,7 @@ run "dev_writes_into_the_parent_zone" {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
     ZONE_NAME           = "example.com"
-    BASIC_AUTH_USER     = "dev"
-    BASIC_AUTH_PASSWORD = "0123456789abcdef"
+    DEV_DOMAIN_PASSWORD = "0123456789abcdef" # gitleaks:allow
   }
 
   override_data {
@@ -169,8 +168,7 @@ run "dev_requires_a_parent_zone" {
   variables {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
-    BASIC_AUTH_USER     = "dev"
-    BASIC_AUTH_PASSWORD = "0123456789abcdef"
+    DEV_DOMAIN_PASSWORD = "0123456789abcdef" # gitleaks:allow
   }
 
   expect_failures = [var.ZONE_NAME]
@@ -185,7 +183,7 @@ run "dev_requires_a_password" {
     ZONE_NAME   = "example.com"
   }
 
-  expect_failures = [var.BASIC_AUTH_USER]
+  expect_failures = [var.DEV_DOMAIN_PASSWORD]
 }
 
 run "zone_must_be_a_parent" {
@@ -199,23 +197,12 @@ run "zone_must_be_a_parent" {
   expect_failures = [var.ZONE_NAME]
 }
 
-run "password_both_or_neither" {
-  command = plan
-
-  variables {
-    BASIC_AUTH_USER = "dev"
-  }
-
-  expect_failures = [var.BASIC_AUTH_PASSWORD]
-}
-
 run "password_long_enough" {
   command = plan
 
   variables {
-    BASIC_AUTH_USER     = "dev"
-    BASIC_AUTH_PASSWORD = "short"
+    DEV_DOMAIN_PASSWORD = "short"
   }
 
-  expect_failures = [var.BASIC_AUTH_PASSWORD]
+  expect_failures = [var.DEV_DOMAIN_PASSWORD]
 }

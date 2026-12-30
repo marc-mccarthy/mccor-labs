@@ -13,6 +13,10 @@ output "api_origins" {
       path_pattern        = "/api/lab/*"
       function_url_domain = split("/", aws_lambda_function_url.lab.function_url)[2]
     },
+    {
+      path_pattern        = "/status"
+      function_url_domain = split("/", aws_lambda_function_url.status.function_url)[2]
+    },
   ]
 }
 
@@ -22,6 +26,7 @@ output "function_arns" {
     contact  = aws_lambda_function.contact.arn
     feedback = aws_lambda_function.feedback.arn
     lab      = aws_lambda_function.lab.arn
+    status   = aws_lambda_function.status.arn
   }
 }
 

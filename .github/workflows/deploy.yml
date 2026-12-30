@@ -6,74 +6,67 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Full 40-character commit SHA to redeploy
+        description: An earlier merge commit on this branch to deploy again, as a full SHA
         type: string
         default: ''
-      env:
-        description: prod or dev; must match the branch the run starts from
-        type: string
-        default: ''
-
-concurrency:
-  group: ${{ (github.ref_type != 'branch' || github.event.deleted) && format('noop-{0}', github.run_id) || (github.ref_name == 'main' && 'deploy-prod' || 'deploy-dev') }}
-  cancel-in-progress: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.ref_name == 'main' && 'deploy-prod' || 'deploy-dev' }}
+  cancel-in-progress: false
 
 env:
   AWS_REGION: us-east-1
 
 jobs:
-  changes:
-    name: Changed paths
-    if: github.ref_type == 'branch' && !github.event.deleted
+  guard:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.paths.outputs.code }}
-      infra: ${{ steps.paths.outputs.infra }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - id: paths
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" = push ] && git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null; then
-            git diff --name-only --no-renames FETCH_HEAD HEAD | bash scripts/changed-paths.sh >>"$GITHUB_OUTPUT"
-          else
-            printf 'code=true\ninfra=true\n' >>"$GITHUB_OUTPUT"
-          fi
-          cat "$GITHUB_OUTPUT"
-
-  resolve:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: read
+      checks: read
     outputs:
-      branch: ${{ steps.resolve.outputs.branch }}
+      retest: ${{ steps.guard.outputs.retest }}
       env_file: ${{ steps.resolve.outputs.env_file }}
       state_key: ${{ steps.resolve.outputs.state_key }}
       tf_role_arn: ${{ steps.resolve.outputs.tf_role_arn }}
     steps:
+      - name: Only main and develop deploy
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'
+        run: |
+          echo "::error::$GITHUB_REF does not deploy" >&2
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          sparse-checkout: scripts
-      - id: resolve
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - name: Guard
+        id: guard
         env:
-          BRANCH: ${{ github.ref_name }}
-          REQUESTED: ${{ inputs.env }}
-        run: bash scripts/resolve-env.sh "$BRANCH" "$REQUESTED" >>"$GITHUB_OUTPUT"
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ inputs.ref }}
+        run: node scripts/deploy-guard.mjs
+      - name: Resolve the copy this branch deploys
+        id: resolve
+        run: bash scripts/resolve-env.sh "$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"
+      - name: Warn before the 1Password token expires
+        env:
+          EXPIRES: ${{ vars.OP_TOKEN_EXPIRES }}
+        run: |
+          if [ -n "$EXPIRES" ] && [ "$(date -u -d "$EXPIRES - 14 days" +%s)" -le "$(date -u +%s)" ]; then
+            echo "::warning::the 1Password CI token expires on $EXPIRES; run op_repo_token again"
+          fi
 
   build:
-    needs: resolve
+    needs: guard
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
@@ -82,24 +75,135 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.ref || github.sha }}
-          fetch-depth: 0
-      - name: Require commit on the deploy branch
-        env:
-          BRANCH: ${{ needs.resolve.outputs.branch }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin "refs/heads/$BRANCH"
-          if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
-            echo "::error::$(git rev-parse HEAD) is not an ancestor of $BRANCH; refusing to deploy" >&2
-            exit 1
-          fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Checks again, because the merge changed the tested files
+        if: needs.guard.outputs.retest == 'true'
+        run: |
+          set -euo pipefail
+          pnpm check
+          for t in scripts/*.test.sh infra/tests/publish-guard.test.sh .github/scripts/eval-cap.test.sh; do
+            bash "$t"
+          done
+      - name: Playwright version
+        id: playwright
+        if: needs.guard.outputs.retest == 'true'
+        run: echo "version=$(pnpm -F web exec playwright --version | awk '{print $2}')" >>"$GITHUB_OUTPUT"
+      - name: Cache the Playwright browser
+        id: playwright-cache
+        if: needs.guard.outputs.retest == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: needs.guard.outputs.retest == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm -F web exec playwright install --with-deps chromium
+      - if: needs.guard.outputs.retest == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm -F web exec playwright install-deps chromium
+      - name: Build with fake settings
+        if: needs.guard.outputs.retest == 'true'
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
+        run: pnpm build:raw
+      - name: End-to-end, accessibility, budgets
+        if: needs.guard.outputs.retest == 'true'
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
+        run: pnpm test:e2e
+      - name: Build with the live lab
+        if: needs.guard.outputs.retest == 'true'
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
+          NEXT_PUBLIC_LAB_LIVE: '1'
+        run: pnpm build:raw
+      - name: Live lab end-to-end
+        if: needs.guard.outputs.retest == 'true'
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
+          NEXT_PUBLIC_LAB_LIVE: '1'
+        run: pnpm -F web exec playwright test tests/e2e/lab-live.spec.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure() && needs.guard.outputs.retest == 'true'
+        with:
+          name: playwright-report
+          path: |
+            app/web/playwright-report/
+            app/web/test-results/
+          retention-days: 7
+      - name: Remove the test builds
+        if: needs.guard.outputs.retest == 'true'
+        run: rm -rf app/web/out app/web/.next
       - run: pnpm -F api build
+      - name: Tool versions
+        id: tools
+        if: needs.guard.outputs.retest == 'true'
+        run: |
+          set -euo pipefail
+          for tool in terraform tflint trivy; do
+            version=$(sed -n "s/^$tool = \"\(.*\)\"$/\1/p" .mise.toml)
+            test -n "$version" || { echo "::error::.mise.toml pins no $tool" >&2; exit 1; }
+            echo "$tool=$version" >>"$GITHUB_OUTPUT"
+          done
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        if: needs.guard.outputs.retest == 'true'
+        with:
+          terraform_version: ${{ steps.tools.outputs.terraform }}
+      - name: Terraform format check
+        if: needs.guard.outputs.retest == 'true'
+        run: terraform fmt -check -recursive infra
+      - name: Terraform init and validate
+        if: needs.guard.outputs.retest == 'true'
+        run: |
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
+          terraform -chdir=infra/bootstrap init -backend=false -input=false
+          terraform -chdir=infra/bootstrap validate
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337
+        if: needs.guard.outputs.retest == 'true'
+        with:
+          tflint_version: v${{ steps.tools.outputs.tflint }}
+      - name: tflint
+        if: needs.guard.outputs.retest == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --chdir=infra --init
+          tflint --chdir=infra
+          tflint --chdir=infra/bootstrap --config="$PWD/infra/.tflint.hcl"
+      - name: Scan infra for misconfiguration
+        if: needs.guard.outputs.retest == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v${{ steps.tools.outputs.trivy }}
+          scan-type: config
+          scan-ref: infra
+          trivyignores: .trivyignore.yaml
+          exit-code: '1'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+      - name: Terraform tests
+        if: needs.guard.outputs.retest == 'true'
+        run: |
+          for dir in infra infra/bootstrap infra/modules/static_site infra/modules/lab_api infra/modules/mail infra/modules/certificate; do
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" test
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: api
@@ -112,7 +216,7 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          ENV_FILE: ${{ needs.resolve.outputs.env_file }}
+          ENV_FILE: ${{ needs.guard.outputs.env_file }}
         run: |
           set -euo pipefail
           grep -E '^(NEXT_PUBLIC_|DOMAIN_NAME=)' "$ENV_FILE" >"$RUNNER_TEMP/build.env"
@@ -134,23 +238,17 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  apply:
-    name: Terraform plan and apply
-    needs: [resolve, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+  deploy:
+    needs: [guard, build]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
       TF_IN_AUTOMATION: 'true'
       TF_INPUT: '0'
-    outputs:
-      region: ${{ steps.out.outputs.region }}
-      site_url: ${{ steps.out.outputs.site_url }}
-      site_bucket: ${{ steps.out.outputs.site_bucket }}
-      cloudfront_distribution_id: ${{ steps.out.outputs.cloudfront_distribution_id }}
-      deploy_role_arn: ${{ steps.out.outputs.deploy_role_arn }}
+      TARGET: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -176,20 +274,21 @@ jobs:
       - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
-          role-to-assume: ${{ needs.resolve.outputs.tf_role_arn }}
+          role-to-assume: ${{ needs.guard.outputs.tf_role_arn }}
           aws-region: ${{ env.AWS_REGION }}
           role-duration-seconds: 7200
       - name: Init
         env:
-          STATE_KEY: ${{ needs.resolve.outputs.state_key }}
+          STATE_KEY: ${{ needs.guard.outputs.state_key }}
         run: terraform -chdir=infra init -backend-config="key=$STATE_KEY"
       - name: Plan
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          ENV_FILE: ${{ needs.resolve.outputs.env_file }}
+          ENV_FILE: ${{ needs.guard.outputs.env_file }}
         run: |
           set -euo pipefail
           grep '^TF_VAR_' "$ENV_FILE" >"$RUNNER_TEMP/tf.env"
+          if [ "$TARGET" != dev ]; then sed -i '/^TF_VAR_DEV_DOMAIN_PASSWORD=/d' "$RUNNER_TEMP/tf.env"; fi
           op run --no-masking --env-file="$RUNNER_TEMP/tf.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN \
             terraform -chdir=infra plan -lock-timeout=10m -out="$RUNNER_TEMP/tfplan"
       - name: Plan summary
@@ -199,7 +298,7 @@ jobs:
             terraform -chdir=infra show -no-color "$RUNNER_TEMP/tfplan"
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
-      - name: Guard
+      - name: Plan guard
         run: |
           set -euo pipefail
           terraform -chdir=infra show -json "$RUNNER_TEMP/tfplan" | scripts/plan-guard.sh infra/destroy-allowlist.txt
@@ -214,33 +313,22 @@ jobs:
             test -n "$v"
             echo "$k=$v" >>"$GITHUB_OUTPUT"
           done
-
-  deploy:
-    needs: [resolve, build, apply]
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      BUCKET: ${{ needs.apply.outputs.site_bucket }}
-      DIST: ${{ needs.apply.outputs.cloudfront_distribution_id }}
-      SITE: ${{ needs.apply.outputs.site_url }}
-    steps:
       - name: Check site URL
         env:
           BUILT: ${{ needs.build.outputs.site_url }}
-          APPLIED: ${{ needs.apply.outputs.site_url }}
+          APPLIED: ${{ steps.out.outputs.site_url }}
         run: test "$BUILT" = "$APPLIED"
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
-          role-to-assume: ${{ needs.apply.outputs.deploy_role_arn }}
+          role-to-assume: ${{ steps.out.outputs.deploy_role_arn }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: site
           path: out
       - name: Prepare site
+        env:
+          SITE: ${{ steps.out.outputs.site_url }}
         run: |
           set -euo pipefail
           test -f out/index.html
@@ -250,6 +338,8 @@ jobs:
           test -z "$unhashed" || { echo "::error::unhashed media or fonts:"$'\n'"$unhashed" >&2; exit 1; }
           rm -rf out/404 out/_not-found
       - name: Sync static site
+        env:
+          BUCKET: ${{ steps.out.outputs.site_bucket }}
         run: |
           set -euo pipefail
           IMMUTABLE="public, max-age=31536000, immutable"
@@ -262,58 +352,25 @@ jobs:
           aws s3 sync out/ "s3://$BUCKET/" --no-progress \
             --exclude '_next/static/*' --exclude 'media/*' --exclude 'fonts/*' --cache-control "$REVALIDATE"
       - name: Invalidate
+        env:
+          DIST: ${{ steps.out.outputs.cloudfront_distribution_id }}
         run: |
           set -euo pipefail
           id=$(aws cloudfront create-invalidation --distribution-id "$DIST" --paths '/*' --query Invalidation.Id --output text)
           aws cloudfront wait invalidation-completed --distribution-id "$DIST" --id "$id"
       - name: Remove stale files
+        env:
+          BUCKET: ${{ steps.out.outputs.site_bucket }}
         run: |
           aws s3 sync out/ "s3://$BUCKET/" --no-progress --delete \
             --exclude '_next/static/*' --exclude 'media/*' --exclude 'fonts/*' \
             --cache-control "public, max-age=0, s-maxage=86400, must-revalidate"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-          path: src
-          sparse-checkout: |
-            app.prod.env
-            app.dev.env
-          sparse-checkout-cone-mode: false
-      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
-      - name: Verify serving
+      - name: Smoke
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          ENV_FILE: src/${{ needs.resolve.outputs.env_file }}
+          ENV_FILE: ${{ needs.guard.outputs.env_file }}
         run: |
           set -euo pipefail
-          grep -E '^TF_VAR_BASIC_AUTH_(USER|PASSWORD)=' "$ENV_FILE" >"$RUNNER_TEMP/auth.env" || [ $? -eq 1 ]
-          op run --no-masking --env-file="$RUNNER_TEMP/auth.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN bash -c '
-            set -euo pipefail
-            hdr="$RUNNER_TEMP/auth.hdr"
-            trap "rm -f \"\$hdr\"" EXIT
-            auth=()
-            if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
-              echo "::add-mask::$TF_VAR_BASIC_AUTH_PASSWORD"
-              token=$(printf "%s:%s" "$TF_VAR_BASIC_AUTH_USER" "$TF_VAR_BASIC_AUTH_PASSWORD" | base64 -w0)
-              echo "::add-mask::$token"
-              install -m 600 /dev/null "$hdr"
-              printf "Authorization: Basic %s\n" "$token" >"$hdr"
-              auth=(-H "@$hdr")
-            fi
-            code=000
-            for i in $(seq 1 30); do
-              code=$(curl -sS "${auth[@]}" --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/" || echo 000)
-              test "$code" = 200 && break
-              sleep 10
-            done
-            test "$code" = 200 || { echo "::error::$SITE returned $code" >&2; exit 1; }
-            curl -fsS "${auth[@]}" --max-time 20 "$SITE/robots.txt" | grep -qF "Sitemap: $SITE/sitemap.xml"
-            font=$(grep -oE "/fonts/[^\"]+\.woff2" out/index.html | head -n 1)
-            test -n "$font" || { echo "::error::no font reference in out/index.html" >&2; exit 1; }
-            curl -fsSI "${auth[@]}" --max-time 20 "$SITE$font" | grep -i "^cache-control:" | grep -q immutable
-            if [ -n "${TF_VAR_BASIC_AUTH_USER:-}" ]; then
-              page=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" "$SITE/")
-              api=$(curl -sS --max-time 20 -o /dev/null -w "%{http_code}" -X POST "$SITE/api/feedback")
-              test "$page" = 401 || { echo "::error::$SITE/ without the password returned $page, not 401" >&2; exit 1; }
-              test "$api" = 401 || { echo "::error::POST $SITE/api/feedback without the password returned $api, not 401" >&2; exit 1; }
-            fi'
+          grep '^DOMAIN_NAME=' "$ENV_FILE" >"$RUNNER_TEMP/smoke.env"
+          if [ "$TARGET" = dev ]; then grep '^DEV_DOMAIN_PASSWORD=' "$ENV_FILE" >>"$RUNNER_TEMP/smoke.env"; fi
+          op run --no-masking --env-file="$RUNNER_TEMP/smoke.env" -- env -u OP_SERVICE_ACCOUNT_TOKEN APP_ENV="$TARGET" bash scripts/smoke.sh

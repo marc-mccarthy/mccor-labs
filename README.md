@@ -30,7 +30,7 @@ infra/
   tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
 app/
   web/                   <- the real site (Next.js static export)
-  api/                   <- the Lambda functions behind /api/* and the weekly digest, plus lab evals
+  api/                   <- the Lambda functions behind /api/* and /status, the weekly digest, plus lab evals
 scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm deploy:local and pnpm build), changed-paths.sh (which CI jobs a change needs), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
 docs/                    <- site copy drafts, plans, findings, future notes
 .github/workflows/       <- ci.yml (pull requests: branch check, tests, Terraform checks, the gate), deploy.yml (pushes: main to prod, develop to dev), eval.yml (lab evals)
@@ -90,7 +90,7 @@ r aws sts get-caller-identity
 
 ### 2. Fill in your settings
 
-Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item that `app.prod.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `LAB_LIVE` (`1` turns the live lab on; any other value leaves it off), `MONTHLY_BUDGET_USD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), and `ZONE_NAME`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` (all three empty in prod; see [Environments](#environments) for the dev item). Don't edit `app.prod.env` itself. It's committed, and it holds only `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
+Settings live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item that `app.prod.env` points at. Fill in its fields there: `NAME`, `AWS_REGION`, `DOMAIN_NAME`, `ALERT_EMAIL`, `ADMIN_MAILBOX` (the mailbox that receives the contact form, e.g. `marcm`; create it at the mail provider), `MAIL_MX` (a Terraform map of mail host to MX priority, e.g. `{ "mx.example.net" = 50 }`), `MAIL_SPF_INCLUDE` (the mail provider's SPF include), `MAIL_CNAMES` (a Terraform map of record label to target, for the mail provider's signing records; a `_dmarc` entry uses the provider's DMARC policy in place of the built-in one), `MAIL_VERIFY_TXT` (the mail provider's ownership value), `GITHUB_SUBJECT_PREFIX`, `BOOKING_URL`, `CONTACT_ENDPOINT` (the contact form's API path, `/api/contact`), `TEAM_MEMBERS` (a JSON list of team members for the email signatures. Each member needs exactly these keys: `slug`, `name`, `title`, `email`, `phone`, `booking`, `website`, `linkedin`, `github` and `photo`. Any other key stops the build. Write `title` as `Role · Specialty`. The role goes on the card's capitals line and must stay short to fit.), `GA_ID` (the Google Analytics `G-` measurement ID; leave it empty to keep analytics off), `LAB_LIVE` (`1` turns the live lab on; any other value leaves it off), `MONTHLY_BUDGET_USD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (a custom token with Zone Edit and DNS Edit on the one zone), `ENV` (`prod`), `ZONE_NAME` (empty in prod), and `DEV_DOMAIN_PASSWORD` (empty in prod; see [Environments](#environments)). Don't edit `app.prod.env` itself. It's committed, and it holds only `op://` references. `deploy.sh` resolves them with `op run` and passes them to Terraform as environment variables, so nothing is written to disk. Install the 1Password CLI and run `op signin` first.
 
 ### 3. Apply the bootstrap stack
 
@@ -140,14 +140,14 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   2. Merging into `develop` deploys dev.
   3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
   4. Nothing is pushed back to `develop`. It stays one merge commit per release behind `main`; those commits carry no changes of their own, because `main` only ever receives `develop`, so the next round cannot conflict.
-- The `Only develop merges into main` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
-- The ruleset "main: develop only, merge commits" (repo Settings → Rules) enforces this on GitHub, with no bypass: `main` changes only through a PR, the branch-flow check must pass, the only merge method is a merge commit, and `main` cannot be force-pushed or deleted.
+- The `gate` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
+- The repo is private on GitHub Free, where GitHub enforces no branch rules. What holds the flow: the push hook and the `git-guard.sh` hook refuse a direct push to `main` or `develop`, the `gate` check fails a pull request into `main` from any branch but `develop`, and the deploy guard refuses a commit that did not come through a passed pull request.
 - The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - DNS is Cloudflare only: the name servers moved there on 2026-12-16. The CAA records also allow `pki.goog` and `ssl.com`, for Cloudflare's own certificates. Every website and mail record is DNS-only, never proxied. Each stack's certificate validates through its Cloudflare records, and an alarm on the alerts topic fires if it is under 30 days from expiry.
-- Every dev page and API path asks for the `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` from the dev item, and dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/BASIC_AUTH_PASSWORD"`.
-- `app.dev.env` mirrors `app.prod.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ZONE_NAME` is `mccorlabs.com`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set, `GA_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
+- Every dev page and API path asks for a password in the browser's own box (HTTP Basic): any user name, and the `DEV_DOMAIN_PASSWORD` field of the dev item, a generated value no other app shares. The prod item has the same field with no value, and Terraform hands the value to the dev copy only, and no path is exempt. Dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/DEV_DOMAIN_PASSWORD"`.
+- `app.dev.env` mirrors `app.prod.env` key for key; `scripts/app-env.test.sh` keeps them in step. The dev item holds the fields `app.dev.env` reads, with the same values as prod except: `NAME` is `mccorlabs-dev`, `ENV` is `dev`, `DOMAIN_NAME` is `dev.mccorlabs.com`, `ZONE_NAME` is `mccorlabs.com`, `GA_ID`, `MAIL_SPF_INCLUDE` and `MAIL_VERIFY_TXT` are empty, and `MAIL_MX` and `MAIL_CNAMES` are `{}` (Terraform reads an empty map setting as a syntax error).
 - The dev CI Terraform role is account admin and trusts only `develop`, so anyone who can push to `develop` can change prod resources. Only the owner pushes to this repo.
-- Known trade-offs: dev's spend brake, like prod's, watches account-wide spend; the dev password sits in the CloudFront function code and the Terraform state (rotate the 1Password field and redeploy if it leaks); the viewer function's code is a sensitive value, so plan output hides it (read it with `terraform show -json`); and prod's live check reads its empty `BASIC_AUTH_*` fields through 1Password, so a 1Password outage can fail a finished prod deploy.
+- Known trade-offs: dev's spend brake, like prod's, watches account-wide spend; the dev password sits in the CloudFront function code and the Terraform state (rotate the 1Password field and redeploy if it leaks); the viewer function's code is a sensitive value, so plan output hides it (read it with `terraform show -json`); and each deploy's live check reads `DOMAIN_NAME` through 1Password, so a 1Password outage can fail a finished deploy.
 
 ## Cloudflare apps on mccorlabs.com
 
@@ -175,11 +175,11 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 ## Deploying
 
-A push to `main` or `develop` runs `.github/workflows/deploy.yml`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
+A push to `main` or `develop` runs `.github/workflows/deploy.yml`, in three jobs: `guard`, `build` and `deploy`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
-1. builds the site (the tests ran on the pull request into `develop`, not here);
+1. checks the commit with `scripts/deploy-guard.mjs`, then builds the site. The tests ran on the pull request into `develop`; they run again here only when the merge changed the tested files;
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
-3. uploads the build to S3, invalidates CloudFront and checks the live site (on dev, with the password, and that requests without it get 401).
+3. uploads the build to S3, invalidates CloudFront and runs `scripts/smoke.sh` against the live site: the home page, `robots.txt`, an immutable font and `/status` must answer (on dev, with the password, and requests without it must get 401). `pnpm smoke:dev` and `pnpm smoke:prod` run the same check from your laptop.
 
 CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.prod.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
 
@@ -197,6 +197,45 @@ deploy takes a while (certificate + CloudFront).
 
 If `terraform init` changes `infra/.terraform.lock.hcl` or
 `infra/bootstrap/.terraform.lock.hcl`, commit the change.
+
+## Daily check
+
+`.github/workflows/production-check.yml` runs every day at 13:17 UTC and on demand. It runs
+`scripts/production-check.mjs`, which runs the same live check as `pnpm smoke:prod`, reads
+`https://mccorlabs.com/status`, and counts as a problem: a store that does not answer, a weekly
+digest that last finished more than 8 days ago or never, and a 1Password CI token within 14 days
+of the date in the repo variable `OP_TOKEN_EXPIRES`. While anything is wrong it keeps one issue
+labelled `production-check` open, assigned to the owner; it closes the issue when everything
+passes. It reads no secret and writes nothing to the site.
+
+## Accepted risks
+
+- No WAF or per-visitor rate limit (no `wafv2` in `infra/`).
+- `github-terraform` and `dev-github-terraform` have AdministratorAccess (`infra/bootstrap/iam.tf:31,40`).
+- No SES configuration set.
+- The brake does not deny `dynamodb:UpdateItem` (`infra/modules/lab_api/brake.tf`).
+- No TLS-RPT and no MTA-STS: low value at this mail volume.
+- An unknown path 301s to a trailing slash before its 404 (`infra/modules/static_site/viewer_request.js.tftpl`).
+
+## Rolling back
+
+```bash
+pnpm rollback:prod                          # prod: the merge before the newest one on main
+pnpm rollback:dev                           # dev: the same on develop
+bash scripts/rollback.sh main <sha>         # an earlier merge commit on main
+```
+
+Each starts the deploy workflow on that branch for the earlier merge commit, through the same
+deploy guard and plan guard as any deploy, so the plan guard still refuses to delete a resource
+that is not in `infra/destroy-allowlist.txt`. It does not undo a change to the data in DynamoDB.
+A rollback cannot reach a commit from before the deploy guards shipped (2026-12-30): the workflow runs the guard and smoke scripts from the commit it deploys, and older commits lack them and read 1Password fields that no longer exist. Undo one of those with a revert.
+
+Afterwards, revert the bad merge on a branch and ship the revert the normal way:
+
+```bash
+git switch -c fix/revert-<what> origin/develop
+git revert -m 1 <merge commit>
+```
 
 ## Deleting
 
@@ -231,8 +270,14 @@ The site in `app/web` is already the real frontend: a Next.js static export,
 built and uploaded by the deploy workflow on every merge to `main` (prod) and
 `develop` (dev), or by `./infra/deploy.sh publish` from your laptop (see
 "Building and deploying" below). `app/api` holds the Lambda functions: the
-contact form, the lab and feedback behind `/api/*`, and a weekly digest that runs
-on a schedule. Visitors never log in; only dev sits behind a password.
+contact form, the lab and feedback behind `/api/*`, a weekly digest that runs
+on a schedule, and `GET /status`. Visitors never log in; only dev sits behind a password.
+
+`GET /status` needs no sign-in on prod and returns
+`{ "ok": true, "stores": { "dynamodb": "ok" }, "jobs": { "digest": "<time>" } }`: whether
+the lab table answers, and when the weekly digest last finished (`null` until its first
+run; the digest writes that time as its last step). A table that does not answer gives
+`"error"`, `ok` false and HTTP 503. It holds no user data and no secret.
 
 ## The website
 
@@ -240,12 +285,12 @@ The marketing site lives in `app/web`. It is a Next.js app that builds to plain
 static files, deployed to the same S3 bucket and CloudFront distribution as
 everything else here.
 
-Requirements: Node 26 (pinned in `.node-version` and `.mise.toml`), pnpm (any install; it switches
+Requirements: Node 26 (pinned in `.node-version`), pnpm (any install; it switches
 itself to the version pinned by `packageManager` in `package.json`), and the
 1Password CLI (`op`), signed in.
 
-Node comes from mise, so no `PATH` changes are needed. The committed `.mise.toml`
-pins node 26, terraform 1.16.1, tflint 0.64.0 and trivy 0.74.0. The git hooks put
+Node comes from mise, which reads `.node-version`, so no `PATH` changes are needed. The committed
+`.mise.toml` pins gitleaks 8.30.1, terraform 1.16.1, tflint 0.64.0 and trivy 0.74.0. The git hooks put
 `~/.local/share/mise/shims` on `PATH` themselves.
 
 ### Running it locally
@@ -264,8 +309,8 @@ check silently passes:
 test -f .git/hooks/pre-commit && echo "hooks installed"
 ```
 
-- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. They read `app.prod.env`; `APP_ENV=dev pnpm deploy:local` reads `app.dev.env` instead.
-- `pnpm -F web deploy:local` refuses to start without the `app.prod.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
+- The 1Password CLI must be installed and signed in for `pnpm deploy:local` and `pnpm build` -- both go through `op run` in `scripts/with-env.sh`. `pnpm deploy:local` always reads `app.dev.env`. `pnpm build` reads `app.prod.env`; `APP_ENV=dev pnpm build` reads `app.dev.env` instead.
+- `pnpm -F web deploy:local` refuses to start without the `app.dev.env` settings, so start the site with `pnpm deploy:local` from the repo root. `pnpm -F web exec next dev` is the deliberate bypass when you want a server without them.
 - Values live in 1Password, in the `McCor Labs` vault under the `McCor Labs Prod` item (prod) and the `McCor Labs Dev` item (dev). The references are in `app.prod.env` and `app.dev.env`, which are committed because they hold `op://` paths, not values.
 - `pnpm deploy:local` and `pnpm build` strip the AWS keys and every `TF_VAR_` setting from the environment and set `NEXT_PUBLIC_SITE_URL` to `https://` plus the `DOMAIN_NAME` field.
 - A locked 1Password makes `pnpm build` fail with an `op` error, not a code error -- check that first before debugging the build.
@@ -318,27 +363,42 @@ validate. GitHub runs everything slower, once each:
 - A pushed feature branch runs nothing on GitHub until it has a PR.
 - Two workflows, split by when they run: `.github/workflows/ci.yml` on every pull
   request and `.github/workflows/deploy.yml` on a push to `develop` or `main`.
-- A pull request into `develop` runs the site and API lint, type-check and unit
-  tests, and the full end-to-end, accessibility and budget suite. A change to
-  only Markdown or `docs/` skips them.
+- `ci.yml` is one job, `gate`, and it always reports. The deploy guard accepts
+  only a `gate` that passed.
+- On a pull request into `develop`, `gate` scans the new commits with gitleaks,
+  then runs `pnpm check` (format check, lint, type-check, unit tests), the script
+  tests and the full end-to-end, accessibility and budget suite. A change to
+  only Markdown or `docs/` runs the gitleaks scan alone.
 - A pull request into `develop` that touches `infra/`, the deploy scripts or the
-  settings files also runs the Terraform job: format, validate, tflint, the
-  Terraform tests in every module, the script tests and a trivy scan.
-  `scripts/changed-paths.sh` decides which of these jobs a change needs.
-- The `gate` job always reports on a pull request and fails if a job it waits
-  for failed. It is the one check to require on `develop`.
-- A pull request into `main` runs only the branch check, which fails unless the
-  branch is `develop`. The tests already ran on the way into `develop`.
+  settings files also runs the Terraform steps: format, validate, tflint, a
+  trivy scan and the Terraform tests in every module.
+  `scripts/changed-paths.sh` decides which steps a change needs.
+- On a pull request into `main`, `gate` fails unless the branch is `develop` and
+  runs nothing else. The tests already ran on the way into `develop`.
 - A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
-  or prod. It does not run the tests again.
+  or prod. It runs `pnpm check` and the script tests again only when the merge
+  commit holds different files from the ones the pull request tested.
+- `deploy.yml` starts with a `guard` job, `scripts/deploy-guard.mjs`. It asks
+  GitHub about the commit and refuses to deploy unless it is on that branch and
+  is the merge commit of a pull request into it whose `gate` check passed. On
+  `main` the pull request's branch must be `develop` and dev must have deployed
+  that commit. A redeploy of an older commit is checked the same way.
+- The push hook runs `scripts/pre-push-guard.mjs`, which refuses a push to
+  `main` or `develop`.
+- Each job has a time limit, after which GitHub stops it. The `gate` job stops at
+  25 minutes. The deploy job's Terraform apply takes about a minute and the job
+  stops at 45, because the first apply of a new copy waits on CloudFront and its
+  certificate, which can take over half an hour.
 
-Docs-only changes (`*.md`, `docs/`) run only the changed-paths job and the `gate`, and do not deploy. To run most of the site checks
+On a pull request, docs-only changes (`*.md`, `docs/`) run only the gitleaks scan in `gate`. Every merge deploys, a docs-only one too. To run most of the site checks
 by hand:
 
 ```bash
+pnpm check
 pnpm local:verify
 ```
 
+`pnpm check` is the format check, lint, type-check and unit tests; the push hook runs it.
 `pnpm local:verify` is type-check, lint, format check, unit tests and the build. The
 end-to-end tests are separate:
 
@@ -353,11 +413,12 @@ runs with WebGL off, so pages show each scene's static fallback: CI has no GPU,
 and drawing the 3D scenes in software starves the page. Only tests tagged
 `@scene` run with WebGL on, in the `scenes` project; tag a test `@scene` when it
 needs a scene to render. The `budgets` project
-(`budgets.spec.ts`, in the full suite but not the smoke subset) runs on the
-Google Chrome channel instead. On a fresh machine, install both first:
+(`budgets.spec.ts` and `contact-budgets.spec.ts`, in the full suite but not the
+smoke subset) runs on Playwright's full Chromium build, never the Google Chrome
+channel, so it runs on the arm64 CI runner. On a fresh machine, install it first:
 
 ```bash
-pnpm exec playwright install chromium chrome
+pnpm exec playwright install chromium
 ```
 
 Chromium goes into the shared `~/Library/Caches/ms-playwright/` cache, not into

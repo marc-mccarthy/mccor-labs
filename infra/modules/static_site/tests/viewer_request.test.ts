@@ -5,10 +5,10 @@ import { join } from 'node:path';
 
 const template = readFileSync(join(import.meta.dirname, '..', 'viewer_request.js.tftpl'), 'utf8');
 
-function loadHandler(primaryHost, basicAuth = '') {
+function loadHandler(primaryHost, password = '') {
   const code = template
     .replace('${jsonencode(primary_host)}', JSON.stringify(primaryHost))
-    .replace('${jsonencode(basic_auth)}', JSON.stringify(basicAuth));
+    .replace('${jsonencode(dev_domain_password)}', JSON.stringify(password));
   return new Function(code + '\nreturn handler;')();
 }
 
@@ -91,8 +91,10 @@ test('empty primary host keeps the request host and still enforces trailing slas
   assert.equal(redirect.headers.location.value, 'https://d111.cloudfront.net/about/?a=1');
 });
 
-const secret = Buffer.from('dev:0123456789abcdef').toString('base64');
-const locked = loadHandler('dev.example.com', secret);
+const password = '0123456789abcdef'; // gitleaks:allow
+const basic = (credentials) => `Basic ${Buffer.from(credentials).toString('base64')}`;
+const secret = Buffer.from(`dev:${password}`).toString('base64');
+const locked = loadHandler('dev.example.com', password);
 
 test('password on: a request without credentials gets 401 and a Basic challenge', () => {
   const result = run(locked, 'dev.example.com', '/', undefined);
@@ -104,6 +106,34 @@ test('password on: wrong credentials get 401', () => {
   const wrong = Buffer.from('dev:wrong-password-1234').toString('base64');
   assert.equal(run(locked, 'dev.example.com', '/', undefined, `Basic ${wrong}`).statusCode, 401);
 });
+
+for (const user of ['', 'anyone', 'marc@example.com']) {
+  test(`password on: the right password is accepted with the user name "${user}"`, () => {
+    const result = run(locked, 'dev.example.com', '/services/', undefined, basic(`${user}:${password}`));
+    assert.equal(result.statusCode, undefined);
+  });
+}
+
+test('password on: a password that holds a colon is read whole', () => {
+  const colon = loadHandler('dev.example.com', 'abc:def:0123456789');
+  assert.equal(run(colon, 'dev.example.com', '/services/', undefined, basic('dev:abc:def:0123456789')).statusCode, undefined);
+  assert.equal(run(colon, 'dev.example.com', '/services/', undefined, basic('dev:def:0123456789')).statusCode, 401);
+});
+
+for (const [why, header] of [
+  ['the password as the user name', basic(`${password}:`)],
+  ['the password with no colon', basic(password)],
+  ['the password with more after it', basic(`dev:${password}x`)],
+  ['an empty password', basic('dev:')],
+  ['another scheme', `Bearer ${secret}`],
+  ['a lower-case scheme with no space', `basic${secret}`],
+  ['the bare password, not encoded', `Basic ${password}!`],
+  ['no value', ''],
+]) {
+  test(`password on: ${why} gets 401`, () => {
+    assert.equal(run(locked, 'dev.example.com', '/', undefined, header).statusCode, 401);
+  });
+}
 
 test('password on: the check runs before the host redirect', () => {
   assert.equal(run(locked, 'd111.cloudfront.net', '/about', undefined).statusCode, 401);
@@ -124,6 +154,23 @@ test('password on: an API request with credentials passes unchanged, minus the c
   assert.equal(result.statusCode, undefined);
   assert.equal(result.uri, '/api/lab/run');
   assert.equal(result.headers.authorization, undefined);
+});
+
+test('password on: /status without credentials gets 401', () => {
+  assert.equal(run(locked, 'dev.example.com', '/status', undefined).statusCode, 401);
+});
+
+test('password on: /status with credentials passes unchanged, minus the credentials', () => {
+  const result = run(locked, 'dev.example.com', '/status', undefined, `Basic ${secret}`);
+  assert.equal(result.statusCode, undefined);
+  assert.equal(result.uri, '/status');
+  assert.equal(result.headers.authorization, undefined);
+});
+
+test('password on: a page whose path only starts with /status is still a page', () => {
+  const result = run(locked, 'dev.example.com', '/status-page', undefined, `Basic ${secret}`);
+  assert.equal(result.statusCode, 301);
+  assert.equal(result.headers.location.value, 'https://dev.example.com/status-page/');
 });
 
 test('password off: a request without credentials is served as before', () => {

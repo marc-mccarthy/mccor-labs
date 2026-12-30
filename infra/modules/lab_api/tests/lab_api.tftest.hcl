@@ -58,6 +58,18 @@ override_resource {
   values          = { arn = "arn:aws:lambda:us-east-1:111111111111:function:t-lab" }
 }
 
+override_resource {
+  target          = aws_lambda_function_url.status
+  override_during = plan
+  values          = { function_url = "https://st123.lambda-url.us-east-1.on.aws/" }
+}
+
+override_resource {
+  target          = aws_lambda_function.status
+  override_during = plan
+  values          = { arn = "arn:aws:lambda:us-east-1:111111111111:function:t-status" }
+}
+
 run "storage_and_role" {
   command = plan
 
@@ -144,6 +156,7 @@ run "function" {
       { path_pattern = "/api/contact", function_url_domain = "abc123.lambda-url.us-east-1.on.aws" },
       { path_pattern = "/api/feedback", function_url_domain = "fb123.lambda-url.us-east-1.on.aws" },
       { path_pattern = "/api/lab/*", function_url_domain = "lab123.lambda-url.us-east-1.on.aws" },
+      { path_pattern = "/status", function_url_domain = "st123.lambda-url.us-east-1.on.aws" },
     ]
     error_message = "api_origins must carry the path and the bare Function URL host."
   }
@@ -153,6 +166,7 @@ run "function" {
       contact  = "arn:aws:lambda:us-east-1:111111111111:function:t-contact"
       feedback = "arn:aws:lambda:us-east-1:111111111111:function:t-lab-feedback"
       lab      = "arn:aws:lambda:us-east-1:111111111111:function:t-lab"
+      status   = "arn:aws:lambda:us-east-1:111111111111:function:t-status"
     }
     error_message = "function_arns must be keyed by function name."
   }

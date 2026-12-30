@@ -1,19 +1,18 @@
 var PRIMARY_HOST = ${jsonencode(primary_host)};
-var BASIC_AUTH = ${jsonencode(basic_auth)};
+var DEV_DOMAIN_PASSWORD = ${jsonencode(dev_domain_password)};
 
 function handler(event) {
   var request = event.request;
 
-  if (BASIC_AUTH) {
-    var auth = request.headers.authorization;
-    if (!auth || auth.value !== 'Basic ' + BASIC_AUTH) {
+  if (DEV_DOMAIN_PASSWORD) {
+    if (sentPassword(request.headers.authorization) !== DEV_DOMAIN_PASSWORD) {
       return {
         statusCode: 401,
         statusDescription: 'Unauthorized',
         headers: { 'www-authenticate': { value: 'Basic realm="dev", charset="UTF-8"' } }
       };
     }
-    if (request.uri.startsWith('/api/')) {
+    if (request.uri.startsWith('/api/') || request.uri === '/status') {
       delete request.headers.authorization;
       return request;
     }
@@ -41,6 +40,18 @@ function handler(event) {
   }
 
   return request;
+}
+
+function sentPassword(header) {
+  if (!header || !header.value.startsWith('Basic ')) return null;
+  var decoded;
+  try {
+    decoded = atob(header.value.slice('Basic '.length));
+  } catch (error) {
+    return null;
+  }
+  var colon = decoded.indexOf(':');
+  return colon === -1 ? null : decoded.slice(colon + 1);
 }
 
 function needsSlash(uri) {

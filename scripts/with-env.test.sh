@@ -15,7 +15,7 @@ for arg in "$@"; do
 done
 while [ "$1" != "--" ]; do shift; done
 shift
-export DOMAIN_NAME=dev.example.com AWS_ACCESS_KEY_ID=key AWS_SECRET_ACCESS_KEY=secret TF_VAR_NAME=t TF_VAR_BASIC_AUTH_PASSWORD=pw NEXT_PUBLIC_GA_ID=G-TEST
+export DOMAIN_NAME=dev.example.com AWS_ACCESS_KEY_ID=key AWS_SECRET_ACCESS_KEY=secret TF_VAR_NAME=t TF_VAR_DEV_DOMAIN_PASSWORD=pw DEV_DOMAIN_PASSWORD=pw NEXT_PUBLIC_GA_ID=G-TEST
 exec "$@"
 OP
 chmod +x "$tmp/op"
@@ -32,14 +32,17 @@ fail() {
 out=$(run APP_ENV=)
 [ "$(cat "$tmp/file")" = app.prod.env ] || fail "no APP_ENV must read app.prod.env"
 [ -e "$tmp/file.nomask" ] || fail "op run must not mask output, or the hidden LAB_LIVE value 1 blanks every 1 printed"
+if grep -q '^DEV_DOMAIN_PASSWORD=' <<<"$out"; then fail "with no APP_ENV, which is prod, the dev password must be dropped"; fi
 
 out=$(run APP_ENV=prod)
 [ "$(cat "$tmp/file")" = app.prod.env ] || fail "APP_ENV=prod must read app.prod.env"
+if grep -q '^DEV_DOMAIN_PASSWORD=' <<<"$out"; then fail "prod must never be handed the dev password"; fi
 
 out=$(run APP_ENV=dev)
 [ "$(cat "$tmp/file")" = app.dev.env ] || fail "APP_ENV=dev must read app.dev.env"
 grep -qx 'NEXT_PUBLIC_SITE_URL=https://dev.example.com' <<<"$out" || fail "site URL must come from DOMAIN_NAME"
 grep -qx 'NEXT_PUBLIC_GA_ID=G-TEST' <<<"$out" || fail "build settings must pass through"
+grep -qx 'DEV_DOMAIN_PASSWORD=pw' <<<"$out" || fail "dev must be handed the dev password"
 if grep -qE '^(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|TF_VAR_[A-Z_]+|WITH_ENV_UNDER_OP)=' <<<"$out"; then
   fail "AWS keys, TF_VAR_ settings and the re-entry flag must be stripped"
 fi

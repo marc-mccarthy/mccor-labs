@@ -197,8 +197,7 @@ run "dev_stack_has_no_evals" {
     ENV                 = "dev"
     DOMAIN_NAME         = "dev.example.com"
     ZONE_NAME           = "example.com"
-    BASIC_AUTH_USER     = "dev"
-    BASIC_AUTH_PASSWORD = "0123456789abcdef"
+    DEV_DOMAIN_PASSWORD = "0123456789abcdef" # gitleaks:allow
   }
 
   assert {

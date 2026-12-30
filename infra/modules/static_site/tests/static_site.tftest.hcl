@@ -301,8 +301,8 @@ run "password_off_by_default" {
   }
 
   assert {
-    condition     = strcontains(aws_cloudfront_function.viewer_request.code, "var BASIC_AUTH = \"\";")
-    error_message = "Without a password the function must carry an empty BASIC_AUTH."
+    condition     = strcontains(aws_cloudfront_function.viewer_request.code, "var DEV_DOMAIN_PASSWORD = \"\";")
+    error_message = "Without a password the function must carry an empty DEV_DOMAIN_PASSWORD."
   }
 }
 
@@ -310,10 +310,10 @@ run "password_on" {
   command = plan
 
   variables {
-    aliases           = ["dev.example.com"]
-    basic_auth        = "ZGV2OjAxMjM0NTY3ODlhYmNkZWY="
-    api_origins       = [{ path_pattern = "/api/contact", function_url_domain = "abc123.lambda-url.us-east-1.on.aws" }]
-    api_function_arns = { contact = "arn:aws:lambda:us-east-1:111111111111:function:t-contact" }
+    aliases             = ["dev.example.com"]
+    dev_domain_password = "0123456789abcdef" # gitleaks:allow
+    api_origins         = [{ path_pattern = "/api/contact", function_url_domain = "abc123.lambda-url.us-east-1.on.aws" }]
+    api_function_arns   = { contact = "arn:aws:lambda:us-east-1:111111111111:function:t-contact" }
   }
 
   assert {
@@ -327,7 +327,7 @@ run "password_on" {
   }
 
   assert {
-    condition     = strcontains(nonsensitive(aws_cloudfront_function.viewer_request.code), "var BASIC_AUTH = \"ZGV2OjAxMjM0NTY3ODlhYmNkZWY=\";")
+    condition     = strcontains(nonsensitive(aws_cloudfront_function.viewer_request.code), "var DEV_DOMAIN_PASSWORD = \"0123456789abcdef\";")
     error_message = "With a password the function must carry it."
   }
 }

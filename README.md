@@ -1,42 +1,14 @@
-# Website on AWS
+# McCor Labs
 
-All Terraform. The static site costs almost nothing to run. Two stacks:
+Created: 2026-10-05 · Last updated: 2026-12-30
+
+The McCarthy Labs company website, `mccorlabs.com`, and the AWS infrastructure it runs on. All Terraform. The static site costs almost nothing to run. Two stacks:
 
 - **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the GitHub Actions Terraform roles (one for `main`, one for `develop`) and the budget alert. You apply it by hand from your laptop: once at setup, and again whenever it changes.
-- **`infra`** is the main stack: the site at `example.com` and `www.example.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
+- **`infra`** is the main stack: the site at `mccorlabs.com` and `www.mccorlabs.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.
 
 ```
 Browser ──> Cloudflare DNS ──> CloudFront ──> S3   (website files)
-```
-
-## Where this goes
-
-Put all of it in your website's git repo. Commit the `.terraform.lock.hcl` files;
-they are not secret. The `.gitignore` already keeps state files, plan files and
-`*_override.tf` out too.
-
-## Layout
-
-```
-infra/
-  deploy.sh                      <- laptop plan | apply | publish for the main stack
-  publish-guard.sh               <- vets the build output before publish uploads it
-  destroy-allowlist.txt          <- resources CI's plan guard lets a plan delete or replace
-  backend.tf                     <- S3 state backend for the main stack
-  main.tf, dns.tf, iam.tf, alerts.tf, evals.tf, variables.tf, outputs.tf
-  bootstrap/                     <- applied by hand from the laptop: state bucket, CI roles (main and develop), budget; tests/ for the CI roles
-  modules/                       <- static_site, certificate, lab_api, mail (mail DNS, SES identity, bounce alarm)
-                                    (static_site, certificate, lab_api and mail carry their own tests/)
-  tests/                         <- root Terraform tests (dns, evals) and publish-guard.sh tests
-app/
-  web/                   <- the real site (Next.js static export)
-  api/                   <- the Lambda functions behind /api/* and /status, the weekly digest, plus lab evals
-scripts/                 <- plan-guard.sh (CI's plan guard), resolve-env.sh (branch to environment), with-env.sh (APP_ENV settings for pnpm deploy:local and pnpm build), changed-paths.sh (which CI jobs a change needs), their tests, app-env.test.sh (keeps app.prod.env and app.dev.env in step), and the reference-capture helpers
-docs/                    <- site copy drafts, plans, findings, future notes
-.github/workflows/       <- ci.yml (pull requests: branch check, tests, Terraform checks, the gate), deploy.yml (pushes: main to prod, develop to dev), eval.yml (lab evals)
-.mise.toml               <- pinned tool versions
-lefthook.yml             <- git hooks (pre-commit, pre-push)
-app.prod.env, app.dev.env     <- prod and dev settings: op:// references into 1Password, and nothing else
 ```
 
 ## Cost
@@ -115,10 +87,10 @@ applied.
 Wait until the change is live (often minutes, up to 48 hours):
 
 ```bash
-dig +short NS example.com
+dig +short NS mccorlabs.com
 ```
 
-When it lists the `ns.cloudflare.com` name servers, continue. (Windows: `nslookup -type=ns example.com`.)
+When it lists the `ns.cloudflare.com` name servers, continue. (Windows: `nslookup -type=ns mccorlabs.com`.)
 
 For `mccorlabs.com` this is done: since 2026-12-16 its name servers are
 `armando.ns.cloudflare.com` and `bethany.ns.cloudflare.com`.
@@ -183,7 +155,7 @@ A push to `main` or `develop` runs `.github/workflows/deploy.yml`, in three jobs
 
 CI assumes GitHub OIDC roles instead of storing AWS keys, and reads `app.prod.env` or `app.dev.env` through a 1Password service account (the `OP_SERVICE_ACCOUNT_TOKEN` secret).
 
-From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass. Build the API packages first with `pnpm -F api build`; Terraform hashes them:
+From your laptop, `deploy.sh` runs the same main stack with your own admin keys and skips the plan guard, so treat it as break-glass. `pnpm deploy:prod` and `pnpm deploy:dev` build the API packages first; when you call `deploy.sh` yourself, run `pnpm -F api build` before it, because Terraform hashes them:
 
 ```bash
 ./infra/deploy.sh plan           # preview only
@@ -264,26 +236,19 @@ The Cloudflare zone carries `prevent_destroy`, so the prod destroy stops with an
 
 The bootstrap stack in `infra/bootstrap` is permanent: its state bucket carries `prevent_destroy`, so there is no destroy step for it.
 
-## Your real frontend
+## The website
 
-The site in `app/web` is already the real frontend: a Next.js static export,
-built and uploaded by the deploy workflow on every merge to `main` (prod) and
-`develop` (dev), or by `./infra/deploy.sh publish` from your laptop (see
-"Building and deploying" below). `app/api` holds the Lambda functions: the
-contact form, the lab and feedback behind `/api/*`, a weekly digest that runs
-on a schedule, and `GET /status`. Visitors never log in; only dev sits behind a password.
+The site lives in `app/web`: a Next.js app that builds to plain static files. The deploy workflow
+builds and uploads it on every merge to `develop` (dev) and `main` (prod); `./infra/deploy.sh publish`
+does the same from your laptop (see "Building and deploying" below). `app/api` holds the Lambda
+functions: the contact form, the lab and feedback behind `/api/*`, a weekly digest that runs on a
+schedule, and `GET /status`. Visitors never log in; only dev sits behind a password.
 
 `GET /status` needs no sign-in on prod and returns
 `{ "ok": true, "stores": { "dynamodb": "ok" }, "jobs": { "digest": "<time>" } }`: whether
 the lab table answers, and when the weekly digest last finished (`null` until its first
 run; the digest writes that time as its last step). A table that does not answer gives
 `"error"`, `ok` false and HTTP 503. It holds no user data and no secret.
-
-## The website
-
-The marketing site lives in `app/web`. It is a Next.js app that builds to plain
-static files, deployed to the same S3 bucket and CloudFront distribution as
-everything else here.
 
 Requirements: Node 26 (pinned in `.node-version`), pnpm (any install; it switches
 itself to the version pinned by `packageManager` in `package.json`), and the

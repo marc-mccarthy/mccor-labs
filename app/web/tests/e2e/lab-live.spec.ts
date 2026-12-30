@@ -242,8 +242,7 @@ test('argue live shows the badge, attribution and literal text', async ({ page }
   expect(
     await badge.evaluate(
       (element, other) =>
-        (element.compareDocumentPosition(other!) & Node.DOCUMENT_POSITION_FOLLOWING) !==
-        0,
+        (element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
       await shown.elementHandle(),
     ),
   ).toBe(true)

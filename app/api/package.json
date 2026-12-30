@@ -13,11 +13,11 @@
     "test:mutate": "stryker run"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.1147.0",
-    "@aws-sdk/client-dynamodb": "^3.1147.0",
-    "@aws-sdk/client-sesv2": "^3.1147.0",
-    "@aws-sdk/client-ssm": "^3.1147.0",
-    "@aws-sdk/lib-dynamodb": "^3.1147.0"
+    "@aws-sdk/client-bedrock-runtime": "^3.1196.0",
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/client-sesv2": "^3.1196.0",
+    "@aws-sdk/client-ssm": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.2.0",
@@ -26,7 +26,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "aws-sdk-client-mock": "^4.1.0",
     "esbuild": "0.28.2",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.2"
   }
 }

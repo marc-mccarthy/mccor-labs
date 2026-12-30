@@ -208,6 +208,15 @@ of the date in the repo variable `OP_TOKEN_EXPIRES`. While anything is wrong it 
 labelled `production-check` open, assigned to the owner; it closes the issue when everything
 passes. It reads no secret and writes nothing to the site.
 
+## Accepted risks
+
+- No WAF or per-visitor rate limit (no `wafv2` in `infra/`).
+- `github-terraform` and `dev-github-terraform` have AdministratorAccess (`infra/bootstrap/iam.tf:31,40`).
+- No SES configuration set.
+- The brake does not deny `dynamodb:UpdateItem` (`infra/modules/lab_api/brake.tf`).
+- No TLS-RPT and no MTA-STS: low value at this mail volume.
+- An unknown path 301s to a trailing slash before its 404 (`infra/modules/static_site/viewer_request.js.tftpl`).
+
 ## Rolling back
 
 ```bash

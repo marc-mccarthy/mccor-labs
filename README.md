@@ -228,6 +228,8 @@ bash scripts/rollback.sh main <sha>         # an earlier merge commit on main
 Each starts the deploy workflow on that branch for the earlier merge commit, through the same
 deploy guard and plan guard as any deploy, so the plan guard still refuses to delete a resource
 that is not in `infra/destroy-allowlist.txt`. It does not undo a change to the data in DynamoDB.
+A rollback cannot reach a commit from before the deploy guards shipped (2026-12-30): the workflow runs the guard and smoke scripts from the commit it deploys, and older commits lack them and read 1Password fields that no longer exist. Undo one of those with a revert.
+
 Afterwards, revert the bad merge on a branch and ship the revert the normal way:
 
 ```bash

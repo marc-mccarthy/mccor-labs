@@ -6,6 +6,7 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 
 ## Pipeline and tooling
 
+- Prod can take a commit dev never deployed: `scripts/deploy-guard.mjs:98` accepts any successful `deploy` check on develop's head commit, and a `pnpm rollback:dev` run records its check there though it deployed an older commit. Needs: the owner's choice: let the guard read workflow runs (`actions: read`, a change to the standard's guard), or accept it.
 - A Markdown-only pull request skips `pnpm format:check` (`scripts/changed-paths.sh:8`), so a badly formatted doc fails the next code pull request. Needs: nothing.
 - `pnpm deploy:prod` and `deploy:dev` never build the API (`grep -n 'api build' infra/deploy.sh` is empty), so they ship whatever is in `app/api/dist`. Needs: nothing.
 - An empty `LAB_LIVE` field stops a laptop deploy (`infra/deploy.sh` rejects an empty setting), while the README says any value but `1` leaves the lab off. Needs: nothing.

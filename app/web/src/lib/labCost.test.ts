@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { PRICES } from '../../../api/src/config'
 import {
   FIXED_GUARDRAIL_UNITS,
   FIXED_GUARDRAIL_USD,
@@ -12,6 +14,21 @@ import {
   formatUsd,
   monthlyModelUsd,
 } from './labCost'
+
+function repoRoot(from: string): string {
+  let dir = from
+  while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
+    const parent = dirname(dir)
+    if (parent === dir) throw new Error(`no pnpm-workspace.yaml above ${from}`)
+    dir = parent
+  }
+  return dir
+}
+
+const apiConfig = join(repoRoot(import.meta.dirname), 'app/api/src/config.ts')
+const { PRICES } = (await import(
+  /* @vite-ignore */ pathToFileURL(apiConfig).href
+)) as typeof import('../../../api/src/config')
 
 describe('formatUsd', () => {
   it('shows an exact zero as 0 USD', () => {

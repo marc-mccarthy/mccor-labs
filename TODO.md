@@ -7,7 +7,6 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 ## Pipeline and tooling
 
 - Prod can take a commit dev never deployed: `scripts/deploy-guard.mjs:98` accepts any successful `deploy` check on develop's head commit, and a `pnpm rollback:dev` run records its check there though it deployed an older commit. Needs: the owner's choice: let the guard read workflow runs (`actions: read`, a change to the standard's guard), or accept it.
-- `README.md` reads like a template in places: `## Where this goes`, `## Your real frontend` repeating `## The website`, `example.com` in the intro, and a file tour under `## Layout`. Needs: the owner's OK to delete those sections.
 
 ## Tests
 
@@ -16,7 +15,6 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 ## Site and infra
 
 - The CSP is still report-only (`infra/modules/static_site/main.tf:104`), though `app/web/tests/e2e/csp.spec.ts` passes on all 12 routes. Needs: the owner's go to enforce it on the live site.
-- `security.txt` `Expires` is build time plus 180 days, so it goes stale if no deploy runs for 180 days. Needs: the owner's call on a scheduled monthly deploy.
 
 ## Domain and store setup
 

@@ -39,19 +39,19 @@
     "format:check": "prettier --check .",
     "prepare": "lefthook install"
   },
-  "//": "@playwright/test is pinned EXACTLY, not caret-ranged: 1.61.0 is the version whose bundled browser revision matches the revision installed in ~/Library/Caches/ms-playwright. A caret range floats to a version that wants a different revision, and the suite then cannot launch a browser until someone runs `playwright install` and downloads one. Re-pin only alongside a deliberate `playwright install`.",
+  "//": "@playwright/test is pinned EXACTLY, not caret-ranged: 1.66.1 is the version whose bundled browser revision matches the revision installed in ~/Library/Caches/ms-playwright. A caret range floats to a version that wants a different revision, and the suite then cannot launch a browser until someone runs `playwright install` and downloads one. Re-pin only alongside a deliberate `playwright install`.",
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
-    "@playwright/test": "1.61.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.1",
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.3.6",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-next": "16.5.3",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "jiti": "^2.7.0",
-    "lefthook": "2.1.14",
-    "prettier": "3.9.9",
+    "lefthook": "2.3.3",
+    "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "serve": "^14.2.6",
-    "typescript-eslint": "^8.70.1"
+    "serve": "^14.2.8",
+    "typescript-eslint": "^8.77.0"
   }
 }

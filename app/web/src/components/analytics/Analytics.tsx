@@ -17,7 +17,7 @@ const subscribe = () => () => undefined
 export function Analytics({ gaId }: { gaId: string }) {
   const allowed = useSyncExternalStore(
     subscribe,
-    () => !optedOut(navigator as Navigator & PrivacySignals),
+    () => !optedOut(navigator),
     () => false,
   )
   return allowed ? <GoogleAnalytics gaId={gaId} /> : null

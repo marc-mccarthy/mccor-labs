@@ -52,11 +52,15 @@ for (const path of ROUTES) {
         expect(
           await page.evaluate(() => document.documentElement.classList.contains('lenis')),
         ).toBe(false)
-        const scrolled = await page.evaluate(
-          () =>
-            window.scrollY > 0 || document.documentElement.scrollHeight <= innerHeight,
-        )
-        expect(scrolled).toBe(true)
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                window.scrollY > 0 ||
+                document.documentElement.scrollHeight <= innerHeight,
+            ),
+          )
+          .toBe(true)
 
         const sticky = await page.evaluate(
           () =>

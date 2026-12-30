@@ -17,10 +17,6 @@ jobs:
     env:
       BASE_REF: ${{ github.base_ref }}
       HEAD_REF: ${{ github.head_ref }}
-      NEXT_PUBLIC_SITE_URL: https://example.com
-      NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
-      NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
-      LAB_EVALS_DIR: tests/fixtures/evals
     steps:
       - name: Branch flow
         run: |
@@ -91,18 +87,36 @@ jobs:
         run: pnpm -F web exec playwright install-deps chromium
       - name: Build
         if: steps.paths.outputs.code == 'true'
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
         run: pnpm build:raw
       - name: End-to-end, accessibility, budgets
         if: steps.paths.outputs.code == 'true'
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
         run: pnpm test:e2e
       - name: Build with the live lab
         if: steps.paths.outputs.code == 'true'
         env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
           NEXT_PUBLIC_LAB_LIVE: '1'
         run: pnpm build:raw
       - name: Live lab end-to-end
         if: steps.paths.outputs.code == 'true'
         env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_BOOKING_URL: https://booking.example.com/ci
+          NEXT_PUBLIC_CONTACT_ENDPOINT: /api/contact
+          LAB_EVALS_DIR: tests/fixtures/evals
           NEXT_PUBLIC_LAB_LIVE: '1'
         run: pnpm -F web exec playwright test tests/e2e/lab-live.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

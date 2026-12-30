@@ -318,6 +318,12 @@ describe('legal pages without owner placeholders', () => {
     expect(terms.updated).toBe('December 24, 2026')
   })
 
+  it('titles and describes the terms page', async () => {
+    const { terms } = await import('./legal')
+    expect(terms.title).toBe('Terms')
+    expect(terms.description).toBe('The terms that apply to this site.')
+  })
+
   it('says who we are and how to reach us, with no postal address line', () => {
     const blocks = section('Who We Are').blocks
     expect(blocks).toHaveLength(2)

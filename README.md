@@ -174,9 +174,8 @@ If `terraform init` changes `infra/.terraform.lock.hcl` or
 
 `.github/workflows/production-check.yml` runs every day at 13:17 UTC and on demand. It runs
 `scripts/production-check.mjs`, which runs the same live check as `pnpm smoke:prod`, reads
-`https://mccorlabs.com/status`, and counts as a problem: a store that does not answer, a weekly
-digest that last finished more than 8 days ago or never, and a 1Password CI token within 14 days
-of the date in the repo variable `OP_TOKEN_EXPIRES`. While anything is wrong it keeps one issue
+`https://mccorlabs.com/status`, and counts as a problem: a store that does not answer, and a weekly
+digest that last finished more than 8 days ago or never. While anything is wrong it keeps one issue
 labelled `production-check` open, assigned to the owner; it closes the issue when everything
 passes. It reads no secret and writes nothing to the site.
 

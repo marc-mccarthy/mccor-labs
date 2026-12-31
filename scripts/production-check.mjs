@@ -3,7 +3,6 @@ import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const DAY_MS = 86_400_000
-const TOKEN_WARNING_DAYS = 14
 export const SITE = 'mccorlabs.com'
 export const JOB_LATE_AFTER_DAYS = { digest: 8 }
 
@@ -28,14 +27,6 @@ export function statusProblems(status, now, limits = JOB_LATE_AFTER_DAYS) {
   return [...stores, ...notOk, ...jobProblems(status.jobs, now, limits)]
 }
 
-export function tokenProblems(expires, now) {
-  if (!expires) return []
-  const at = Date.parse(expires)
-  if (Number.isNaN(at)) return [`OP_TOKEN_EXPIRES is not a date: ${expires}`]
-  if (at - now > TOKEN_WARNING_DAYS * DAY_MS) return []
-  return [`the 1Password CI token expires on ${expires}; run op_repo_token again`]
-}
-
 export function runSmoke(
   script = fileURLToPath(new URL('smoke.sh', import.meta.url)),
   env = process.env,
@@ -55,7 +46,7 @@ export function runSmoke(
   })
 }
 
-export async function check({ env, now, smoke, fetch }) {
+export async function check({ now, smoke, fetch }) {
   const problems = []
   const failed = await smoke()
   if (failed) problems.push(`the live check failed: ${failed}`)
@@ -65,7 +56,7 @@ export async function check({ env, now, smoke, fetch }) {
   } catch (error) {
     problems.push(`/status could not be read: ${error.message}`)
   }
-  return [...problems, ...tokenProblems(env.EXPIRES, now)]
+  return problems
 }
 
 export function writeReport(path, problems) {
@@ -83,7 +74,6 @@ if (import.meta.main) {
     process.exit(2)
   }
   const problems = await check({
-    env: process.env,
     now: Date.now(),
     smoke: runSmoke,
     fetch,

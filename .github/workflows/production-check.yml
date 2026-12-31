@@ -23,7 +23,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       OWNER: ${{ github.repository_owner }}
-      EXPIRES: ${{ vars.OP_TOKEN_EXPIRES }}
       REPORT: production-check.md
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:

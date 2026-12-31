@@ -54,13 +54,6 @@ jobs:
       - name: Resolve the copy this branch deploys
         id: resolve
         run: bash scripts/resolve-env.sh "$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"
-      - name: Warn before the 1Password token expires
-        env:
-          EXPIRES: ${{ vars.OP_TOKEN_EXPIRES }}
-        run: |
-          if [ -n "$EXPIRES" ] && [ "$(date -u -d "$EXPIRES - 14 days" +%s)" -le "$(date -u +%s)" ]; then
-            echo "::warning::the 1Password CI token expires on $EXPIRES; run op_repo_token again"
-          fi
 
   build:
     needs: guard

@@ -39,4 +39,4 @@ app/web/signatures/
 app/web/.signature-preview/
 
 assets-dump/
-reports/mutation/
+**/reports/mutation/

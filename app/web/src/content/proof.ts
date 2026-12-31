@@ -4,7 +4,7 @@ export const proof: readonly ProofPoint[] = [
   {
     title: 'MNdex',
     detail:
-      'Minnesota public records for AI assistants: bids, licenses, permits, meetings, roads and transit, refreshed every hour and cited with source and date. Built for contractors, trades and businesses across Minnesota.',
+      'Minnesota public records for AI assistants: bids, licenses, permits, meetings, roads and transit, refreshed on a schedule and cited with source and date. Built for contractors, trades and businesses across Minnesota.',
   },
   {
     title: 'Fantasy sports decisions',

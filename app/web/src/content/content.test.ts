@@ -115,6 +115,12 @@ describe('proof content', () => {
     }
   })
 
+  it('claims no hourly refresh for MNdex, whose data loads weekly', () => {
+    const mndex = proof.find((point) => point.title === 'MNdex')
+    expect(mndex?.detail).toContain('refreshed on a schedule')
+    expect(mndex?.detail).not.toMatch(/hour/i)
+  })
+
   it('makes no sports franchise or HIPAA claim anywhere in the delivered work', () => {
     const copy = [
       ...proof.flatMap((point) => [point.title, point.detail]),

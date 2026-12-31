@@ -7,7 +7,7 @@ import { ui } from '@/content/ui'
 const ROUTES = [
   { path: '/', heading: site.slogan },
   { path: '/services/', heading: 'Services' },
-  { path: '/work/', heading: 'Work' },
+  { path: '/projects/', heading: 'Projects' },
   { path: '/about/', heading: 'About' },
   { path: '/process/', heading: 'Process' },
   { path: '/contact/', heading: 'Contact' },
@@ -90,10 +90,30 @@ test.describe('routes', () => {
   })
 })
 
+test('the header fits on one line at tablet width', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 })
+  await page.goto('/about/')
+  const header = page.locator('header')
+  const booking = header
+    .getByRole('link', { name: ui.bookCall })
+    .or(header.getByRole('link', { name: ui.contactFallback }))
+    .filter({ visible: true })
+  const cta = (await booking.boundingBox())!
+  const music = (await header.getByRole('button', { name: ui.muteMusic }).boundingBox())!
+  expect(music.x - (cta.x + cta.width)).toBeGreaterThanOrEqual(8)
+  const wordmark = header.getByText('McCarthy')
+  const lines = await wordmark.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+  })
+  expect(lines).toBe(1)
+})
+
 test.describe('home page assembly', () => {
-  test('the home page renders seven sections in order @smoke', async ({ page }) => {
+  test('the home page renders six sections in order @smoke', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('section')).toHaveCount(7)
+    await expect(page.locator('section')).toHaveCount(6)
   })
 
   test('no effect chunk loads before the load event', async ({ page }) => {

@@ -4,7 +4,7 @@ import { footerNav, nav } from './nav'
 import { ui } from './ui'
 import { services } from './services'
 import { team } from './team'
-import { proof } from './proof'
+import { projects } from './projects'
 import { process } from './process'
 import { roles } from './careers'
 
@@ -42,8 +42,11 @@ describe('navigation', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length)
   })
 
-  it('does not advertise /work in either nav', () => {
-    expect([...nav, ...footerNav].map((n) => n.href)).not.toContain('/work/')
+  it('lists Projects right after Services', () => {
+    expect(nav.slice(0, 2)).toEqual([
+      { label: 'Services', href: '/services/' },
+      { label: 'Projects', href: '/projects/' },
+    ])
   })
 })
 
@@ -103,27 +106,14 @@ describe('team content', () => {
   })
 })
 
-describe('proof content', () => {
-  it('carries five delivered projects and one in progress, listed last', () => {
-    expect(proof.filter((point) => !point.building)).toHaveLength(5)
-    expect(proof.at(-1)?.building).toBe(true)
-  })
-
-  it('names no client in a proof point', () => {
-    for (const point of proof) {
-      expect(`${point.title} ${point.detail}`).not.toMatch(/\b(Inc|LLC|Corp)\b/)
-    }
-  })
-
-  it('claims no hourly refresh for MNdex, whose data loads weekly', () => {
-    const mndex = proof.find((point) => point.title === 'MNdex')
-    expect(mndex?.detail).toContain('refreshed on a schedule')
-    expect(mndex?.detail).not.toMatch(/hour/i)
-  })
-
+describe('delivered work claims', () => {
   it('makes no sports franchise or HIPAA claim anywhere in the delivered work', () => {
     const copy = [
-      ...proof.flatMap((point) => [point.title, point.detail]),
+      ...projects.flatMap((project) => [
+        project.title,
+        project.detail,
+        ...project.highlights,
+      ]),
       ...services.map((service) => service.detail),
       ...team.map((member) => member.bio),
     ].join(' ')

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 const PATHS = [
   '/',
   '/services/',
-  '/work/',
+  '/projects/',
   '/about/',
   '/process/',
   '/contact/',
@@ -55,7 +55,7 @@ test('an interactive element shows a visible focus indicator', async ({ page }) 
 
 test('every diagram has an accessible description', async ({ page }) => {
   let diagrams = 0
-  for (const path of ['/', '/services/', '/work/', '/process/']) {
+  for (const path of ['/', '/services/', '/projects/', '/process/']) {
     await page.goto(path)
     const broken = await page.evaluate(() =>
       [...document.querySelectorAll('svg[role="img"]')]

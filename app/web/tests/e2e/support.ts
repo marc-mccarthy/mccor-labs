@@ -19,7 +19,7 @@ export function builtWithEndpoint(chunksDir: string = CHUNKS_DIR): boolean {
 export const ROUTES = [
   '/',
   '/services/',
-  '/work/',
+  '/projects/',
   '/about/',
   '/process/',
   '/contact/',

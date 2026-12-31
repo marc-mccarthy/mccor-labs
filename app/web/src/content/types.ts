@@ -20,10 +20,22 @@ export interface Service {
   capabilities?: readonly Capability[]
 }
 
-export interface ProofPoint {
+export interface ProjectInstall {
+  command: string
+  commandNote: string
+  connector: string
+  connectorNote: string
+}
+
+export interface Project {
+  slug: string
   title: string
+  kind: 'MCP Server' | 'Web App' | 'Website'
+  access?: 'Private' | 'Client Site'
   detail: string
-  building?: boolean
+  highlights: readonly string[]
+  link?: string
+  install?: ProjectInstall
 }
 
 export interface Role {

@@ -23,6 +23,7 @@
     "test:coverage": "pnpm -F web test:coverage && pnpm -F api test:coverage",
     "test:e2e": "pnpm -F web test:e2e",
     "test:mutate": "pnpm -F web test:mutate && pnpm -F api test:mutate",
+    "gate": "node scripts/gate.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "typecheck": "pnpm -F web exec tsc --noEmit && pnpm -F api exec tsc --noEmit",
     "lint": "pnpm -F web lint && pnpm -F api lint",

@@ -1,12 +1,12 @@
 # TODO
 
-Created: 2026-10-17. Last update: 2026-12-30.
+Created: 2026-10-17. Last update: 2026-12-31.
 
 Work left for mccorlabs.com: one line per item, with its proof and what it needs.
 
 ## Pipeline and tooling
 
-- Prod can take a commit dev never deployed: `scripts/deploy-guard.mjs:98` accepts any successful `deploy` check on develop's head commit, and a `pnpm rollback:dev` run records its check there though it deployed an older commit. Needs: the owner's choice: let the guard read workflow runs (`actions: read`, a change to the standard's guard), or accept it.
+- Prod can take a commit dev never deployed: `scripts/deploy-guard.mjs:139` accepts any successful `deploy` check on develop's head commit, and a `pnpm rollback:dev` run records its check there though it deployed an older commit. Needs: the owner's choice: let the guard read workflow runs (`actions: read`, a change to the standard's guard), or accept it.
 
 ## Tests
 

@@ -1,6 +1,6 @@
 # McCor Labs
 
-Created: 2026-10-05 · Last updated: 2026-12-30
+Created: 2026-10-05 · Last updated: 2026-12-31
 
 The McCarthy Labs company website, `mccorlabs.com`, and the AWS infrastructure it runs on. All Terraform. The static site costs almost nothing to run. Two stacks:
 
@@ -112,8 +112,8 @@ One Terraform root runs twice. Each environment has its own branches, settings f
   2. Merging into `develop` deploys dev.
   3. Once dev looks right, open a PR from `develop` to `main` and merge it with a merge commit, never a squash. That deploys prod.
   4. Nothing is pushed back to `develop`. It stays one merge commit per release behind `main`; those commits carry no changes of their own, because `main` only ever receives `develop`, so the next round cannot conflict.
-- The `gate` job in `.github/workflows/ci.yml` fails any PR into `main` whose branch is not `develop`. Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
-- The repo is private on GitHub Free, where GitHub enforces no branch rules. What holds the flow: the push hook and the `git-guard.sh` hook refuse a direct push to `main` or `develop`, the `gate` check fails a pull request into `main` from any branch but `develop`, and the deploy guard refuses a commit that did not come through a passed pull request.
+- Dependabot opens its PRs against `develop`. Deploys queue per environment, and GitHub keeps only the newest waiting run.
+- The repo works the same private or public, and flipping it needs nothing else. In both states the push hook and the `git-guard.sh` hook refuse a direct push to `main` or `develop`, and the deploy guard refuses a commit that did not come through a pull request with a passed gate. While it is public, GitHub also enforces the two rulesets in `.github/settings/`; GitHub Free ignores them on a private repo.
 - The prod stack owns the Cloudflare zone, `www`, CAA, the mail records and the lab evals. The dev stack (`ENV=dev`, `ZONE_NAME` set to the parent zone) looks that zone up and writes only its own records into it. It sends contact mail through prod's SES identity, and its weekly digest email is switched off, so only prod's arrives.
 - DNS is Cloudflare only: the name servers moved there on 2026-12-16. The CAA records also allow `pki.goog` and `ssl.com`, for Cloudflare's own certificates. Every website and mail record is DNS-only, never proxied. Each stack's certificate validates through its Cloudflare records, and an alarm on the alerts topic fires if it is under 30 days from expiry.
 - Every dev page and API path asks for a password in the browser's own box (HTTP Basic): any user name, and the `DEV_DOMAIN_PASSWORD` field of the dev item, a generated value no other app shares. The prod item has the same field with no value, and Terraform hands the value to the dev copy only, and no path is exempt. Dev responses send `X-Robots-Tag: noindex, nofollow`. Read the password with `op read "op://McCor Labs/McCor Labs Dev/DEV_DOMAIN_PASSWORD"`.
@@ -149,7 +149,7 @@ Each Cloudflare app and MCP server has a live Worker and a dev Worker named `<ap
 
 A push to `main` or `develop` runs `.github/workflows/deploy.yml`, in three jobs: `guard`, `build` and `deploy`. `scripts/resolve-env.sh` maps the branch to its environment, and refuses any other branch. The workflow:
 
-1. checks the commit with `scripts/deploy-guard.mjs`, then builds the site. The tests ran on the pull request into `develop`; they run again here only when the merge changed the tested files;
+1. checks the commit with `scripts/deploy-guard.mjs`, then builds the site. The checks already ran in `pnpm gate`, and the guard refuses a merge that holds other files than the ones it tested;
 2. plans the main stack, checks the plan with `scripts/plan-guard.sh` against `infra/destroy-allowlist.txt` (a plan that deletes or replaces anything not listed fails), and applies it;
 3. uploads the build to S3, invalidates CloudFront and runs `scripts/smoke.sh` against the live site: the home page, `robots.txt`, an immutable font and `/status` must answer (on dev, with the password, and requests without it must get 401). `pnpm smoke:dev` and `pnpm smoke:prod` run the same check from your laptop.
 
@@ -174,9 +174,8 @@ If `terraform init` changes `infra/.terraform.lock.hcl` or
 
 `.github/workflows/production-check.yml` runs every day at 13:17 UTC and on demand. It runs
 `scripts/production-check.mjs`, which runs the same live check as `pnpm smoke:prod`, reads
-`https://mccorlabs.com/status`, and counts as a problem: a store that does not answer, a weekly
-digest that last finished more than 8 days ago or never, and a 1Password CI token within 14 days
-of the date in the repo variable `OP_TOKEN_EXPIRES`. While anything is wrong it keeps one issue
+`https://mccorlabs.com/status`, and counts as a problem: a store that does not answer, and a weekly
+digest that last finished more than 8 days ago or never. While anything is wrong it keeps one issue
 labelled `production-check` open, assigned to the owner; it closes the issue when everything
 passes. It reads no secret and writes nothing to the site.
 
@@ -323,40 +322,38 @@ The signature images load from mccorlabs.com, so deploy the rebuilt files before
 seconds. When a commit touches `.tf` files it also runs `terraform fmt`,
 `terraform validate` and tflint. `git push` runs only the fast checks: site and
 API type-check and lint, format check, and the Terraform format check and
-validate. GitHub runs everything slower, once each:
+validate. `pnpm gate` runs everything slower. GitHub runs no checks; it only
+deploys.
 
-- A pushed feature branch runs nothing on GitHub until it has a PR.
-- Two workflows, split by when they run: `.github/workflows/ci.yml` on every pull
-  request and `.github/workflows/deploy.yml` on a push to `develop` or `main`.
-- `ci.yml` is one job, `gate`, and it always reports. The deploy guard accepts
-  only a `gate` that passed.
-- On a pull request into `develop`, `gate` scans the new commits with gitleaks,
-  then runs `pnpm check` (format check, lint, type-check, unit tests), the script
-  tests and the full end-to-end, accessibility and budget suite. A change to
-  only Markdown or `docs/` runs the gitleaks scan alone.
-- A pull request into `develop` that touches `infra/`, the deploy scripts or the
-  settings files also runs the Terraform steps: format, validate, tflint, a
-  trivy scan and the Terraform tests in every module.
-  `scripts/changed-paths.sh` decides which steps a change needs.
-- On a pull request into `main`, `gate` fails unless the branch is `develop` and
-  runs nothing else. The tests already ran on the way into `develop`.
-- A merge to `develop` or `main` runs `deploy.yml`, which builds and deploys dev
-  or prod. It runs `pnpm check` and the script tests again only when the merge
-  commit holds different files from the ones the pull request tested.
-- `deploy.yml` starts with a `guard` job, `scripts/deploy-guard.mjs`. It asks
-  GitHub about the commit and refuses to deploy unless it is on that branch and
-  is the merge commit of a pull request into it whose `gate` check passed. On
-  `main` the pull request's branch must be `develop` and dev must have deployed
-  that commit. A redeploy of an older commit is checked the same way.
+- `pnpm gate` runs on any computer with this repo's tools, after the branch is
+  pushed. It clones the pushed commit into a temporary folder, runs
+  `scripts/gate.sh` there and posts the result on the commit as the check
+  `gate`. It refuses a branch that is not pushed or that lacks commits of
+  `develop`. `/merge-to-main` runs it. A full run takes about seven minutes on an M2 Pro.
+- `scripts/gate.sh` scans the new commits with gitleaks, then runs `pnpm check`,
+  the script tests and the full end-to-end, accessibility and budget suite. A
+  change to only Markdown or `docs/` runs the gitleaks scan alone.
+- A branch that touches `infra/`, the deploy scripts or the settings files also
+  runs the Terraform steps: format, validate, tflint, a trivy scan and the
+  Terraform tests in every module. `scripts/changed-paths.sh` decides which
+  steps a change needs.
+- While the repo is public, `pnpm gate` also creates or corrects the two GitHub
+  rulesets from `.github/settings/` and turns on secret scanning. GitHub keeps
+  them while the repo is private.
+- A merge to `develop` or `main` runs `deploy.yml`, which deploys dev or prod.
+  It starts with a `guard` job, `scripts/deploy-guard.mjs`. It asks GitHub about
+  the commit and refuses to deploy unless it is on that branch, is the merge
+  commit of a pull request into it whose `gate` passed, and holds exactly the
+  files the gate tested. On `main` the pull request's branch must be `develop`
+  and dev must have deployed that commit. A redeploy of an older commit is
+  checked the same way.
 - The push hook runs `scripts/pre-push-guard.mjs`, which refuses a push to
   `main` or `develop`.
-- Each job has a time limit, after which GitHub stops it. The `gate` job stops at
-  25 minutes. The deploy job's Terraform apply takes about a minute and the job
-  stops at 45, because the first apply of a new copy waits on CloudFront and its
-  certificate, which can take over half an hour.
+- The deploy job's Terraform apply takes about a minute and the job stops at 45,
+  because the first apply of a new copy waits on CloudFront and its certificate,
+  which can take over half an hour.
 
-On a pull request, docs-only changes (`*.md`, `docs/`) run only the gitleaks scan in `gate`. Every merge deploys, a docs-only one too. To run most of the site checks
-by hand:
+Every merge deploys, a docs-only one too. To run most of the site checks by hand:
 
 ```bash
 pnpm check

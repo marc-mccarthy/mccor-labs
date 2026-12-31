@@ -18,7 +18,6 @@ import {
   jobProblems,
   runSmoke,
   statusProblems,
-  tokenProblems,
   writeReport,
 } from './production-check.mjs'
 
@@ -120,36 +119,6 @@ describe('statusProblems', () => {
   }
 })
 
-describe('tokenProblems', () => {
-  for (const expires of ['', undefined]) {
-    it(`says nothing when the expiry is ${JSON.stringify(expires)}`, () => {
-      assert.deepEqual(tokenProblems(expires, NOW), [])
-    })
-  }
-
-  it('says nothing more than 14 days before the expiry', () => {
-    assert.deepEqual(tokenProblems(new Date(NOW + 14 * DAY + 1).toISOString(), NOW), [])
-  })
-
-  for (const [why, offset] of [
-    ['exactly 14 days before', 14 * DAY],
-    ['after', -DAY],
-  ]) {
-    it(`reports the token ${why} the expiry`, () => {
-      const expires = new Date(NOW + offset).toISOString()
-      assert.deepEqual(tokenProblems(expires, NOW), [
-        `the 1Password CI token expires on ${expires}; run op_repo_token again`,
-      ])
-    })
-  }
-
-  it('reports an expiry that is not a date', () => {
-    assert.deepEqual(tokenProblems('next month', NOW), [
-      'OP_TOKEN_EXPIRES is not a date: next month',
-    ])
-  })
-})
-
 describe('runSmoke', () => {
   const script = (name, body) => {
     const path = join(dir, name)
@@ -202,10 +171,9 @@ describe('check', () => {
     return { json: async () => status }
   }
 
-  it('finds nothing when the live check, the status and the token are fine', async () => {
+  it('finds nothing when the live check and the status are fine', async () => {
     assert.deepEqual(
       await check({
-        env: { EXPIRES: '' },
         now: NOW,
         smoke: async () => '',
         fetch: answering(healthy()),
@@ -214,11 +182,9 @@ describe('check', () => {
     )
   })
 
-  it('lists the live check, then the status, then the token', async () => {
-    const expires = new Date(NOW + DAY).toISOString()
+  it('lists the live check, then the status', async () => {
     assert.deepEqual(
       await check({
-        env: { EXPIRES: expires },
         now: NOW,
         smoke: async () => 'https://mccorlabs.com/ returned 503, not 200',
         fetch: answering({ ok: false, stores: { dynamodb: 'error' }, jobs: {} }),
@@ -227,7 +193,6 @@ describe('check', () => {
         'the live check failed: https://mccorlabs.com/ returned 503, not 200',
         'the dynamodb store answers error',
         'the digest job has never finished',
-        `the 1Password CI token expires on ${expires}; run op_repo_token again`,
       ],
     )
   })
@@ -248,16 +213,14 @@ describe('check', () => {
       }),
     ],
   ]) {
-    it(`reports a status that ${why} and still checks the token`, async () => {
+    it(`reports a status that ${why}`, async () => {
       const problems = await check({
-        env: { EXPIRES: 'x' },
         now: NOW,
         smoke: async () => '',
         fetch,
       })
-      assert.equal(problems.length, 2)
+      assert.equal(problems.length, 1)
       assert.match(problems[0], /^\/status could not be read: (connect|Unexpected)/)
-      assert.equal(problems[1], 'OP_TOKEN_EXPIRES is not a date: x')
     })
   }
 })

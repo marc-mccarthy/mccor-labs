@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
 
 const GATE = 'gate'
 const DEPLOY = 'deploy'
@@ -27,19 +26,34 @@ export function findPull({ sha, branch, pulls }) {
   return { ok: true, pull }
 }
 
-export function gateVerdict(checkRuns, headSha, name = GATE) {
-  const runs = checkRuns
-    .filter((run) => run.name === name)
-    .sort((a, b) => b.started_at.localeCompare(a.started_at))
-  if (runs.length === 0)
-    return { ok: false, reason: `no ${name} check ran on ${short(headSha)}` }
-  const [latest] = runs
-  if (latest.status !== 'completed' || latest.conclusion !== 'success') {
+export function gateVerdict(statuses, headSha, owner) {
+  const [latest] = statuses
+    .filter((status) => status.context === GATE)
+    .sort((a, b) => b.id - a.id)
+  if (!latest) return { ok: false, reason: `no gate result on ${short(headSha)}` }
+  if (latest.creator?.login !== owner)
     return {
       ok: false,
-      reason: `the ${name} check on ${short(headSha)} is ${latest.conclusion ?? latest.status}, not success`,
+      reason: `the gate result on ${short(headSha)} was posted by ${latest.creator?.login ?? 'nobody'}, not ${owner}`,
     }
-  }
+  if (latest.state !== 'success')
+    return {
+      ok: false,
+      reason: `the gate result on ${short(headSha)} is ${latest.state}, not success`,
+    }
+  return { ok: true }
+}
+
+export function deployVerdict(checkRuns, headSha) {
+  const [latest] = checkRuns
+    .filter((run) => run.name === DEPLOY)
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))
+  if (!latest) return { ok: false, reason: `no deploy check ran on ${short(headSha)}` }
+  if (latest.status !== 'completed' || latest.conclusion !== 'success')
+    return {
+      ok: false,
+      reason: `the deploy check on ${short(headSha)} is ${latest.conclusion ?? latest.status}, not success`,
+    }
   return { ok: true }
 }
 
@@ -60,7 +74,12 @@ export function treeVerdict(git, sha) {
       reason: `${short(sha)} is not a merge commit with two parents in this checkout`,
     }
   }
-  return { ok: true, retest: merged !== tested }
+  if (merged !== tested)
+    return {
+      ok: false,
+      reason: `${short(sha)} holds other files than the gate tested; merge develop into a branch, run pnpm gate and merge that`,
+    }
+  return { ok: true }
 }
 
 export async function guard({ env, fetch }) {
@@ -85,29 +104,46 @@ export async function guard({ env, fetch }) {
     if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`)
     return response.json()
   }
-  const found = findPull({
-    sha,
-    branch,
-    pulls: await get(`commits/${sha}/pulls?per_page=100`),
-  })
+  const mergedInto = async (target, commit) =>
+    findPull({
+      sha: commit,
+      branch: target,
+      pulls: await get(`commits/${commit}/pulls?per_page=100`),
+    })
+  const gated = async (pull) =>
+    gateVerdict(
+      await get(`commits/${pull.head.sha}/statuses?per_page=100`),
+      pull.head.sha,
+      repo.split('/')[0],
+    )
+  const found = await mergedInto(branch, sha)
   if (!found.ok) return found
   const { status } = await get(`compare/${sha}...${branch}`)
   const placed = onBranch(status, sha, branch)
   if (!placed.ok) return placed
-  const headSha = found.pull.head.sha
-  const names = branch === 'main' ? [GATE, DEPLOY] : [GATE]
-  for (const name of names) {
-    const { check_runs: checkRuns } = await get(
-      `commits/${headSha}/check-runs?check_name=${name}&per_page=100`,
-    )
-    const verdict = gateVerdict(checkRuns, headSha, name)
-    if (!verdict.ok) return verdict
-  }
-  return {
+  const { number, head } = found.pull
+  const pass = (message) => ({
     ok: true,
     sha,
-    message: `pull request #${found.pull.number} into ${branch}, ${names.join(' and ')} passed on ${short(headSha)}`,
+    message: `pull request #${number} into ${branch}, ${message}`,
+  })
+  if (branch !== 'main') {
+    const verdict = await gated(found.pull)
+    return verdict.ok ? pass(`gate passed on ${short(head.sha)}`) : verdict
   }
+  const onDev = await mergedInto('develop', head.sha)
+  if (!onDev.ok) return onDev
+  const verdict = await gated(onDev.pull)
+  if (!verdict.ok) return verdict
+  const { check_runs: checkRuns } = await get(
+    `commits/${head.sha}/check-runs?check_name=${DEPLOY}&per_page=100`,
+  )
+  const deployed = deployVerdict(checkRuns, head.sha)
+  return deployed.ok
+    ? pass(
+        `gate passed on ${short(onDev.pull.head.sha)} and dev deployed ${short(head.sha)}`,
+      )
+    : deployed
 }
 
 if (import.meta.main) {
@@ -122,9 +158,7 @@ if (import.meta.main) {
     result.sha,
   )
   if (!tree.ok) refuse(tree.reason)
-  if (process.env.GITHUB_OUTPUT)
-    appendFileSync(process.env.GITHUB_OUTPUT, `retest=${tree.retest}\n`)
   console.error(
-    `deploy-guard.mjs: ${result.message}; ${tree.retest ? 'the merge changed the tested files, so the checks run again' : 'the merge holds exactly the tested files'}`,
+    `deploy-guard.mjs: ${result.message}; the merge holds exactly the tested files`,
   )
 }

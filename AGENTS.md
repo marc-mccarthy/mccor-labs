@@ -1,6 +1,6 @@
 # McCor Labs
 
-Created: 2026-10-05 · Last updated: 2026-12-29
+Created: 2026-10-05 · Last updated: 2026-12-31
 
 ## Commands
 
@@ -10,10 +10,11 @@ Created: 2026-10-05 · Last updated: 2026-12-29
 - `pnpm -F web exec vitest related <files> --run`: unit tests for changed files.
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`: the static checks for the site and the API.
 - `pnpm check`: the format check, lint, typecheck and unit tests in one run. The push hook runs it.
+- `pnpm gate`: every check, in a clean copy of the pushed commit; posts the result on GitHub. `/merge-to-main` runs it.
 - `pnpm test:e2e`: the end-to-end suite. `pnpm -F web test:e2e:smoke` and `pnpm -F web test:a11y` run parts of it.
 - `pnpm test:mutate`: mutation testing for the site and the API.
 - `bash scripts/<name>.test.sh`: one shell test. `bash infra/tests/publish-guard.test.sh` tests the publish guard.
-- `node --test scripts/`: the tests for the two guard scripts and the production check. `node --test infra/modules/static_site/tests/viewer_request.test.ts` tests the CloudFront viewer function; `pnpm test` runs both. `node --test scripts/<name>.test.mjs` runs one.
+- `node --test scripts/`: the tests for the gate, the guard scripts and the production check. `node --test infra/modules/static_site/tests/viewer_request.test.ts` tests the CloudFront viewer function; `pnpm test` runs both. `node --test scripts/<name>.test.mjs` runs one.
 - `pnpm deploy:local`: run the site on this machine, with the dev settings.
 - `pnpm logs:dev`, `pnpm logs:prod`: tail the five Lambda logs of that copy, from the last 10 minutes on.
 - `pnpm smoke:dev`, `pnpm smoke:prod`: check the live site of that copy; changes nothing. `bash scripts/smoke.test.sh` tests the script.

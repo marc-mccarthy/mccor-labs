@@ -90,9 +90,12 @@ test.describe('routes', () => {
   })
 })
 
-test('the header fits on one line at tablet width', async ({ page }) => {
+test('the header fits on one line at tablet width beside a scrollbar', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 768, height: 900 })
   await page.goto('/about/')
+  await page.addStyleTag({ content: 'body { padding-right: 15px }' })
   const header = page.locator('header')
   const booking = header
     .getByRole('link', { name: ui.bookCall })

@@ -58,7 +58,7 @@ export function Header() {
         <Link href="/" aria-label="McCarthy Labs home" className="press hover:opacity-90">
           <Logo size="sm" />
         </Link>
-        <nav aria-label="Primary" className="hidden items-center gap-4 md:flex lg:gap-6">
+        <nav aria-label="Primary" className="hidden items-center gap-3 md:flex lg:gap-6">
           {nav.map((item) => (
             <Link
               key={item.href}

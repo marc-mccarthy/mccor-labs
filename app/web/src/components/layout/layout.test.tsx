@@ -91,7 +91,7 @@ describe('Header', () => {
     }
   })
 
-  it.each(['/', '/services/', '/contact/'])(
+  it.each(['/', '/services/', '/projects/', '/contact/'])(
     'leaves the booking call to the page at %s',
     (pathname) => {
       mocked.env.bookingUrl = BOOKING_URL
@@ -104,7 +104,7 @@ describe('Header', () => {
 
   it('links to the booking url in a new tab on pages without their own', () => {
     mocked.env.bookingUrl = BOOKING_URL
-    navigation.pathname = '/work/'
+    navigation.pathname = '/about/'
     render(<Header />)
     const cta = screen.getByRole('link', { name: ui.bookCall })
     expect(cta).toHaveAttribute('href', BOOKING_URL)

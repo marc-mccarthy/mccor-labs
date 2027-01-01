@@ -15,7 +15,7 @@ const PERF_TARGET = { desktop: 90, mobile: 85 } as const
 const ROUTES = [
   '/',
   '/services/',
-  '/work/',
+  '/projects/',
   '/about/',
   '/process/',
   '/contact/',

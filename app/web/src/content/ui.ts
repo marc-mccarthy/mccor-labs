@@ -13,8 +13,12 @@ export const ui = {
   ctaHeading: 'Have Something to Build?',
   ctaBody:
     'Book a call, no preparation needed. Tell us what you are trying to do and we will tell you plainly whether we can help.',
-  deliveredHeading: 'Delivered',
-  nowBuilding: 'Now Building',
+  projectOpen: 'Open',
+  projectCopy: 'Copy',
+  projectCommand: 'Command',
+  projectAddress: 'Address',
+  projectCommandHeading: 'Install in Claude Code',
+  projectConnectorHeading: 'Add as a Connector',
   featured: 'Featured',
   eyebrows: {
     services: 'Services',

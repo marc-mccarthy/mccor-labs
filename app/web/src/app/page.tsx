@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 import { CtaBlock } from '@/components/sections/CtaBlock'
-import { DeliveredStrip } from '@/components/sections/DeliveredStrip'
 import { Hero } from '@/components/sections/Hero'
 import { PipelineSection } from '@/components/sections/PipelineSection'
 import { ProcessScroller } from '@/components/sections/ProcessScroller'
@@ -21,7 +20,6 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <DeliveredStrip />
       <ServicesPreview />
       <SectionSeam />
       <SystemsScene />

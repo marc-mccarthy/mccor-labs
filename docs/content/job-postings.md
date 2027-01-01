@@ -264,7 +264,7 @@ Depends entirely on what you propose.
   a fantasy sports app, a family co-parenting app and a Medicare agency's CRM,
   plus MNdex — appear in
   postings 1's boilerplate and posting 2's role description. They are
-  owner-supplied and true, and match `app/web/src/content/proof.ts`. Do not
+  owner-supplied and true, and match `app/web/src/content/projects.ts`. Do not
   extend them, and do not name the Medicare agency or the co-parenting app.
 - Apply subjects must stay exactly `Application: <Role Title>`, matching
   `docs/content/careers.md`, or the mail filing rule breaks.

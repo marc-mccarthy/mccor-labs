@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { GET } from './route'
+import { dynamic, GET } from './route'
 import { footerNav } from '@/content/nav'
 
 describe('llms.txt', () => {
+  it('is built as a static file', () => {
+    expect(dynamic).toBe('force-static')
+  })
+
+  it('fails the build when a footer page has no description', async () => {
+    vi.resetModules()
+    vi.doMock('@/content/nav', () => ({
+      footerNav: [{ label: 'Ghost', href: '/ghost/' }],
+    }))
+    const route = await import('./route')
+    vi.doUnmock('@/content/nav')
+    expect(() => route.GET()).toThrow('llms.txt: /ghost/ has no metadata description')
+  })
+
   it('is plain text', () => {
     expect(GET().headers.get('content-type')).toBe('text/plain; charset=utf-8')
   })
@@ -18,6 +32,7 @@ describe('llms.txt', () => {
         '',
         '- [Home](https://mccorlabs.com/): Swift by Instinct. Engineered to the Core.',
         '- [Services](https://mccorlabs.com/services/): What we build, and how we price it.',
+        '- [Projects](https://mccorlabs.com/projects/): Apps and MCP servers we have built, and how to use them.',
         '- [Process](https://mccorlabs.com/process/): How an engagement runs, from first call to launch.',
         '- [About](https://mccorlabs.com/about/): A small senior team, and how we work together.',
         '- [Contact](https://mccorlabs.com/contact/): Tell us about the project, or book a call directly.',
@@ -31,11 +46,10 @@ describe('llms.txt', () => {
     expect(body).not.toContain('\r')
   })
 
-  it('links every footer page and omits /work/', async () => {
+  it('links every footer page', async () => {
     const body = await GET().text()
     for (const item of footerNav) {
       expect(body).toContain(`](https://mccorlabs.com${item.href})`)
     }
-    expect(body).not.toContain('/work/')
   })
 })

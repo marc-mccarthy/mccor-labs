@@ -22,7 +22,7 @@ const MOBILE_NAV =
 const MOBILE_ITEM =
   'motion-safe:transition-[opacity,translate] motion-safe:duration-(--duration-standard) motion-safe:ease-(--ease-standard) motion-safe:delay-[calc(var(--i)*var(--stagger-interval))] motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0'
 
-const PAGES_WITH_BOOKING = new Set(['/', '/services', '/contact'])
+const PAGES_WITH_BOOKING = new Set(['/', '/services', '/projects', '/contact'])
 
 function stripTrailingSlash(path: string) {
   return path.length > 1 ? path.replace(/\/+$/, '') : path
@@ -54,11 +54,11 @@ export function Header() {
       data-site-header=""
       className="sticky top-0 z-40 border-b border-border bg-base/80 backdrop-blur"
     >
-      <Container className="flex h-16 items-center justify-between gap-3 md:gap-6">
+      <Container className="flex h-16 items-center justify-between gap-3 md:gap-4 lg:gap-6">
         <Link href="/" aria-label="McCarthy Labs home" className="press hover:opacity-90">
           <Logo size="sm" />
         </Link>
-        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-3 md:flex lg:gap-6">
           {nav.map((item) => (
             <Link
               key={item.href}

@@ -48,7 +48,7 @@
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6",
     "@vitest/coverage-v8": "^5.1.2",
-    "jsdom": "^27",
+    "jsdom": "^31",
     "lighthouse": "13.9.1",
     "sharp": "^0.35.6",
     "tailwindcss": "4.3.5",

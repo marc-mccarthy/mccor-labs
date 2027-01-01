@@ -32,7 +32,7 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
   pages are dated December 24, 2026 (`legal.ts:90,349`); change the date with the text.
 - Approve privacy text (P0-T23, P2-T31, P3-T29); confirm 24-month retention and mailbox MFA
   (`legal.ts:193`).
-- Named client claims with no case study (`projects.ts`, `services.ts:54`, `team.ts:10`).
+- Named client claims with no case study (`projects.ts:63,76,88`, `services.ts:54`, `team.ts:10`).
 - `careers.ts:72` "four engineers"; `team.ts` lists 4 people and only 3 titles say Engineer (Nate is Consultation Specialist).
 - Careers roles lack location, pay and employment type; `legal.ts` has no applicant or CV section.
   Source text for these is in `docs/content/careers.md` and `job-postings.md`.

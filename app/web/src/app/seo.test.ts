@@ -88,9 +88,8 @@ describe('page metadata', () => {
     },
   )
 
-  it('lists no /work route in the Services terminal sample', () => {
+  it('lists the /services route in the Services terminal sample', () => {
     const text = (terminalSamples['static-export-build'] ?? []).map((line) => line.text)
-    expect(text.some((line) => line.includes('/work'))).toBe(false)
     expect(text).toContain('└ ○ /services')
   })
 

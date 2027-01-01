@@ -6,6 +6,7 @@ import { metadata as contact } from '@/app/contact/page'
 import { metadata as lab } from '@/app/lab/should-this-be-ai/page'
 import { metadata as privacy } from '@/app/privacy/page'
 import { metadata as process } from '@/app/process/page'
+import { metadata as projects } from '@/app/projects/page'
 import { metadata as services } from '@/app/services/page'
 import { metadata as terms } from '@/app/terms/page'
 import { footerNav } from '@/content/nav'
@@ -16,6 +17,7 @@ export const dynamic = 'force-static'
 
 const pageMetadata: Record<string, Metadata> = {
   '/services/': services,
+  '/projects/': projects,
   '/process/': process,
   '/about/': about,
   '/contact/': contact,

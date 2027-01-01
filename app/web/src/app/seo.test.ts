@@ -36,10 +36,6 @@ describe('sitemap', () => {
     const urls = sitemap().map((e) => e.url)
     expect(new Set(urls).size).toBe(urls.length)
   })
-
-  it('omits /work from the sitemap', () => {
-    expect(sitemap().map((e) => e.url)).not.toContain('https://mccorlabs.com/work/')
-  })
 })
 
 describe('robots', () => {
@@ -57,6 +53,7 @@ const pageModules: Record<string, () => Promise<{ metadata: Metadata }>> = {
   '/contact/': () => import('./contact/page'),
   '/privacy/': () => import('./privacy/page'),
   '/process/': () => import('./process/page'),
+  '/projects/': () => import('./projects/page'),
   '/services/': () => import('./services/page'),
   '/terms/': () => import('./terms/page'),
   '/lab/evals/': () => import('./lab/evals/page'),
@@ -91,19 +88,8 @@ describe('page metadata', () => {
     },
   )
 
-  it('leaves /work without a canonical', async () => {
-    const { metadata } = await import('./work/page')
-    expect(metadata.alternates).toBeUndefined()
-  })
-
-  it('marks /work noindex', async () => {
-    const { metadata } = await import('./work/page')
-    expect(metadata.robots).toMatchObject({ index: false })
-  })
-
-  it('lists no /work route in the Services terminal sample', () => {
+  it('lists the /services route in the Services terminal sample', () => {
     const text = (terminalSamples['static-export-build'] ?? []).map((line) => line.text)
-    expect(text.some((line) => line.includes('/work'))).toBe(false)
     expect(text).toContain('└ ○ /services')
   })
 

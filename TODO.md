@@ -32,7 +32,7 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
   pages are dated December 24, 2026 (`legal.ts:90,349`); change the date with the text.
 - Approve privacy text (P0-T23, P2-T31, P3-T29); confirm 24-month retention and mailbox MFA
   (`legal.ts:193`).
-- Named client claims with no case study (`proof.ts:4-5`, `services.ts:54`, `team.ts:10`).
+- Named client claims with no case study (`projects.ts:63,76,88`, `services.ts:54`, `team.ts:10`).
 - `careers.ts:72` "four engineers"; `team.ts` lists 4 people and only 3 titles say Engineer (Nate is Consultation Specialist).
 - Careers roles lack location, pay and employment type; `legal.ts` has no applicant or CV section.
   Source text for these is in `docs/content/careers.md` and `job-postings.md`.
@@ -53,7 +53,7 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 - In AWS: the guardrail and brake are applied, Bedrock request logging is off, and the real budget value (bootstrap default 5, the plan assumes 25).
 - The P3-T20 and T21 `terraform plan` checks.
 - Live contact, feedback and digest sends.
-- Lighthouse on `/process/`, `/careers/`, `/privacy/`, `/terms/` and `/work/`.
+- Lighthouse on `/process/`, `/careers/`, `/privacy/`, `/terms/` and `/projects/`.
 - How the OG image renders on each platform, and the Google Calendar booking page.
 
 ## Deferred features
@@ -61,7 +61,7 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 - Analytics (Plausible or Umami); update `/privacy` first.
 - Light mode and theme toggle.
 - Blog / Insights.
-- Case-study pages `/work/[slug]` (blocked on real projects and permission).
+- Case-study pages `/projects/[slug]` (blocked on real projects and permission).
 - Cloudflare Turnstile on the contact form if spam gets past the honeypot (the limit today is the
   DynamoDB daily cap, not API Gateway).
 

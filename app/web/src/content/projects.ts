@@ -60,7 +60,7 @@ export const projects: readonly Project[] = [
   },
   {
     slug: 'medicare-crm',
-    title: 'A Medicare Agency’s CRM, Run From Chat',
+    title: 'A Medicare Agency’s CRM, Run from Chat',
     kind: 'MCP Server',
     access: 'Private',
     detail:
@@ -73,7 +73,7 @@ export const projects: readonly Project[] = [
   },
   {
     slug: 'co-parenting',
-    title: 'A Family Co-Parenting App',
+    title: 'A Family Co-parenting App',
     kind: 'MCP Server',
     access: 'Private',
     detail:

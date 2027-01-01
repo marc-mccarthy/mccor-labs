@@ -24,6 +24,17 @@ describe('projects content', () => {
     ])
   })
 
+  it('sets every title in Chicago title case', () => {
+    expect(projects.map((project) => project.title)).toEqual([
+      'MNdex',
+      'Sleeper MCP Server',
+      'Lit & Found',
+      'A Medicare Agency’s CRM, Run from Chat',
+      'A Family Co-parenting App',
+      'A Website for a Medicare Agency',
+    ])
+  })
+
   it('links each public app to its own prod address', () => {
     expect(
       Object.fromEntries(

@@ -30,7 +30,7 @@ describe('projects content', () => {
       'Sleeper MCP Server',
       'Lit & Found',
       'A Medicare Agency’s CRM, Run from Chat',
-      'A Family Co-parenting App',
+      'A Family Co-parenting App, Run from Chat',
       'A Website for a Medicare Agency',
     ])
   })

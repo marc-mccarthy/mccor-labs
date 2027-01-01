@@ -73,7 +73,7 @@ export const projects: readonly Project[] = [
   },
   {
     slug: 'co-parenting',
-    title: 'A Family Co-parenting App',
+    title: 'A Family Co-parenting App, Run from Chat',
     kind: 'MCP Server',
     access: 'Private',
     detail:

@@ -107,6 +107,12 @@ describe('team content', () => {
 })
 
 describe('delivered work claims', () => {
+  it('calls the holiday lights app by its current name in the founder bio', () => {
+    const bio = team.find((member) => member.name === 'Marc M.')?.bio
+    expect(bio).toContain('He also built Lit & Found, an app that helps families')
+    expect(bio).not.toMatch(/glowsota/i)
+  })
+
   it('makes no sports franchise or HIPAA claim anywhere in the delivered work', () => {
     const copy = [
       ...projects.flatMap((project) => [

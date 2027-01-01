@@ -13,11 +13,11 @@
     "test:mutate": "stryker run"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.1196.0",
-    "@aws-sdk/client-dynamodb": "^3.1196.0",
-    "@aws-sdk/client-sesv2": "^3.1196.0",
-    "@aws-sdk/client-ssm": "^3.1196.0",
-    "@aws-sdk/lib-dynamodb": "^3.1196.0"
+    "@aws-sdk/client-bedrock-runtime": "^3.1197.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/client-sesv2": "^3.1197.0",
+    "@aws-sdk/client-ssm": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.2.0",

@@ -16,7 +16,7 @@ export const projects: readonly Project[] = [
     link: 'https://mndex-mcp-server.mccorlabs.com',
     install: {
       command:
-        'claude mcp add --transport http mndex https://mndex-mcp-server.mccorlabs.com/mcp',
+        'claude mcp add --scope user --transport http mndex https://mndex-mcp-server.mccorlabs.com/mcp',
       commandNote: 'Works without a key, on the free daily limit.',
       connector: 'https://mndex-mcp-server.mccorlabs.com/oauth/mcp',
       connectorNote:
@@ -37,7 +37,7 @@ export const projects: readonly Project[] = [
     ],
     install: {
       command:
-        'claude mcp add --transport http sleeper https://sleeper-mcp-server.mccorlabs.com/mcp',
+        'claude mcp add --scope user --transport http sleeper https://sleeper-mcp-server.mccorlabs.com/mcp',
       commandNote: 'No key or sign-in needed.',
       connector: 'https://sleeper-mcp-server.mccorlabs.com/mcp',
       connectorNote:

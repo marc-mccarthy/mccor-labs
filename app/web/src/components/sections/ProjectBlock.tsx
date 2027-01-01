@@ -75,7 +75,7 @@ export function ProjectBlock({ project, index }: ProjectBlockProps) {
           </Button>
         ) : null}
         {install ? (
-          <div className="flex max-w-3xl flex-col gap-8">
+          <div className="flex max-w-4xl flex-col gap-8">
             <InstallStep
               heading={ui.projectCommandHeading}
               value={install.command}

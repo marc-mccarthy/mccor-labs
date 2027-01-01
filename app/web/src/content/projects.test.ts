@@ -55,7 +55,7 @@ describe('projects content', () => {
     expect(servers.map((project) => project.slug)).toEqual(['mndex', 'sleeper'])
     for (const { slug, install } of servers) {
       const [, name, address] =
-        /^claude mcp add --transport http (\S+) (https:\/\/\S+\/mcp)$/.exec(
+        /^claude mcp add --scope user --transport http (\S+) (https:\/\/\S+\/mcp)$/.exec(
           install?.command ?? '',
         ) ?? []
       expect(name).toBe(slug)

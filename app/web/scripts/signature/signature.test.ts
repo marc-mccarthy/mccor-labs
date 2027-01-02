@@ -109,7 +109,7 @@ describe('renderSignature', () => {
 
   it('labels the crest McCor Labs in live text at 1px spacing, not inside the image', () => {
     expect(flat(html)).toMatch(
-      /alt="McCarthy coat of arms".*<td align="center" style="padding-top:3px;[^"]*letter-spacing:1px;[^"]*text-transform:uppercase[^"]*"> McCor Labs <\/td>/,
+      /alt="McCarthy Coat of Arms".*<td align="center" style="padding-top:3px;[^"]*letter-spacing:1px;[^"]*text-transform:uppercase[^"]*"> McCor Labs <\/td>/,
     )
   })
 

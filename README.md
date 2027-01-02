@@ -2,7 +2,7 @@
 
 Created: 2026-10-05 · Last updated: 2026-12-31
 
-The McCarthy Labs company website, `mccorlabs.com`, and the AWS infrastructure it runs on. All Terraform. The static site costs almost nothing to run. Two stacks:
+The McCor Labs company website (McCor Labs is the business name of McCarthy Labs LLC), `mccorlabs.com`, and the AWS infrastructure it runs on. All Terraform. The static site costs almost nothing to run. Two stacks:
 
 - **`infra/bootstrap`** holds what must outlive everything else: the state bucket, the GitHub Actions Terraform roles (one for `main`, one for `develop`) and the budget alert. You apply it by hand from your laptop: once at setup, and again whenever it changes.
 - **`infra`** is the main stack: the site at `mccorlabs.com` and `www.mccorlabs.com`, and the mail DNS records for that domain. Mailboxes live at a hosted mail provider; the site sends its own mail through SES. A merge to `main` applies it through GitHub Actions. The same stack also runs as a password-protected dev copy at `dev.example.com`, from the `develop` branch (see [Environments](#environments)). With an empty `domain_name` it deploys only the site, on its CloudFront domain.

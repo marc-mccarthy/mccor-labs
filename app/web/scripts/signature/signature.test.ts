@@ -21,7 +21,7 @@ const template = readFileSync(join(import.meta.dirname, 'card-template.html'), '
 
 const ctx: SignatureContext = {
   assetBase: 'https://mccorlabs.com/sig/framed',
-  company: 'McCarthy Labs',
+  company: 'McCor Labs',
   tokens: readTokens(css),
 }
 
@@ -107,9 +107,9 @@ describe('renderSignature', () => {
     expect(html.match(/\.gif"/g)).toHaveLength(1)
   })
 
-  it('labels the crest McCarthy Labs in live text at 1px spacing, not inside the image', () => {
+  it('labels the crest McCor Labs in live text at 1px spacing, not inside the image', () => {
     expect(flat(html)).toMatch(
-      /alt="McCarthy coat of arms".*<td align="center" style="padding-top:3px;[^"]*letter-spacing:1px;[^"]*text-transform:uppercase[^"]*"> McCarthy Labs <\/td>/,
+      /alt="McCarthy coat of arms".*<td align="center" style="padding-top:3px;[^"]*letter-spacing:1px;[^"]*text-transform:uppercase[^"]*"> McCor Labs <\/td>/,
     )
   })
 
@@ -121,10 +121,10 @@ describe('renderSignature', () => {
   })
 
   it('splits the role from the specialty line', () => {
-    expect(html).toContain('Founder, McCarthy Labs')
+    expect(html).toContain('Founder, McCor Labs')
     expect(html).toContain('Full-Stack &amp; AI Engineer')
     const plain = render({ ...person, title: 'Designer' })
-    expect(plain).toContain('Designer, McCarthy Labs')
+    expect(plain).toContain('Designer, McCor Labs')
     const rows = (h: string) => h.match(/font-size:12px;line-height:14px/g)?.length
     expect(rows(html)).toBe(3)
     expect(rows(plain)).toBe(2)
@@ -133,7 +133,7 @@ describe('renderSignature', () => {
   it('stacks name, role, specialty, email, phone and button in order', () => {
     const order = [
       'Marc &lt;McCarthy&gt;',
-      'Founder, McCarthy Labs',
+      'Founder, McCor Labs',
       'Full-Stack &amp; AI Engineer',
       'mailto:',
       'tel:+16125550123',
@@ -242,4 +242,18 @@ describe('readTeam', () => {
   it('stops with a clear error when TEAM_MEMBERS is not loaded', () => {
     expect(() => readTeam({})).toThrow('TEAM_MEMBERS is not set')
   })
+})
+
+describe('published signatures', () => {
+  it.each(['ashleyt', 'marcm', 'mariem', 'nateb'])(
+    '%s names McCor Labs in the title, the site icon and under the crest',
+    (slug) => {
+      const html = readFileSync(
+        join(import.meta.dirname, '..', '..', 'public', 'sig', 'framed', `${slug}.html`),
+        'utf8',
+      )
+      expect(html.match(/McCor Labs/g)).toHaveLength(3)
+      expect(html).not.toContain('McCarthy Labs')
+    },
+  )
 })

@@ -26,7 +26,7 @@ describe('llms.txt', () => {
     const body = await GET().text()
     expect(body).toBe(
       [
-        '# McCarthy Labs',
+        '# McCor Labs',
         '',
         '> A senior engineering studio building flagship websites, applications and AI features for companies that need them to actually work.',
         '',

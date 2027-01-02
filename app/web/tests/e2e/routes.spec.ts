@@ -104,7 +104,7 @@ test('the header fits on one line at tablet width beside a scrollbar', async ({
   const cta = (await booking.boundingBox())!
   const music = (await header.getByRole('button', { name: ui.muteMusic }).boundingBox())!
   expect(music.x - (cta.x + cta.width)).toBeGreaterThanOrEqual(8)
-  const wordmark = header.getByText('McCarthy')
+  const wordmark = header.getByText('McCor')
   const lines = await wordmark.evaluate((node) => {
     const range = document.createRange()
     range.selectNodeContents(node)

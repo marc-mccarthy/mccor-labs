@@ -18,8 +18,7 @@ Work left for mccorlabs.com: one line per item, with its proof and what it needs
 
 ## Domain and store setup
 
-- `mccarthylabs.ai` is unregistered (`whois mccarthylabs.ai`: "Domain not found") and another firm of the same name could take it. Needs: the owner's yes or no on buying it as a redirect (80 USD a year at Cloudflare, two-year minimum).
-- Apple developer name "McCarthy Labs": Apple allows a name other than the legal one only if it is a registered trade name, and fixes it at the first app (developer.apple.com/help/app-store-connect/create-an-app-record/set-your-developer-name). Needs: the owner asks the Minnesota Secretary of State whether dropping "LLC" needs an assumed-name certificate.
+- "McCor Labs" is not yet a registered business name of McCarthy Labs LLC. Minnesota requires a certificate of assumed name for any name but the exact legal one, published twice in a legal newspaper (sos.mn.gov/business-liens/business-forms-fees/assumed-namedba), and Apple shows a name other than the legal one only when it is registered, and fixes it at the first app (developer.apple.com/help/app-store-connect/create-an-app-record/set-your-developer-name). Needs: the owner checks for a trademark on the name, then files it, 50 USD online.
 - WHOIS for `mccorlabs.com` hides the owner (`whois mccorlabs.com`: "WITHHELD FOR PRIVACY"); Apple checks that the domain is "associated with your organization". Needs: the owner's call on showing McCarthy Labs LLC and a business address at Namecheap.
 
 ## Owner only

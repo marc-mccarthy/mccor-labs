@@ -159,7 +159,7 @@ interface IconLink {
 
 function iconLinks(person: Person): IconLink[] {
   return [
-    { href: person.website, key: 'mccor', alt: 'McCarthy Labs' },
+    { href: person.website, key: 'mccor', alt: 'McCor Labs' },
     { href: person.linkedin, key: 'linkedin', alt: 'LinkedIn' },
     { href: person.github, key: 'github', alt: 'GitHub' },
   ]

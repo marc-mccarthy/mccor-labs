@@ -87,14 +87,14 @@ const analyticsReadingBlocks: readonly LegalBlock[] = [
 export const privacy: LegalDocument = {
   title: 'Privacy Policy',
   description: 'How we handle information you send us.',
-  updated: 'December 24, 2026',
+  updated: 'January 2, 2027',
   sections: [
     {
       heading: 'Who We Are',
       blocks: [
         {
           kind: 'p',
-          text: 'McCarthy Labs LLC is a software development firm based in Minnesota, United States. This policy explains what happens to information you give us through this website.',
+          text: 'McCarthy Labs LLC, doing business as McCor Labs, is a software development firm based in Minnesota, United States. This policy explains what happens to information you give us through this website.',
         },
         {
           kind: 'p',
@@ -346,14 +346,14 @@ export const privacy: LegalDocument = {
 export const terms: LegalDocument = {
   title: 'Terms',
   description: 'The terms that apply to this site.',
-  updated: 'December 24, 2026',
+  updated: 'January 2, 2027',
   sections: [
     {
       heading: 'About These Terms',
       blocks: [
         {
           kind: 'p',
-          text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company.',
+          text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company doing business as McCor Labs.',
         },
       ],
     },

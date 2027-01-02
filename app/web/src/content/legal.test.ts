@@ -314,8 +314,8 @@ describe('privacy document with Google Analytics on', () => {
 describe('legal pages without owner placeholders', () => {
   it('dates both pages', async () => {
     const { terms } = await import('./legal')
-    expect(livePrivacy.updated).toBe('December 24, 2026')
-    expect(terms.updated).toBe('December 24, 2026')
+    expect(livePrivacy.updated).toBe('January 2, 2027')
+    expect(terms.updated).toBe('January 2, 2027')
   })
 
   it('titles and describes the terms page', async () => {
@@ -327,6 +327,10 @@ describe('legal pages without owner placeholders', () => {
   it('says who we are and how to reach us, with no postal address line', () => {
     const blocks = section('Who We Are').blocks
     expect(blocks).toHaveLength(2)
+    expect(blocks[0]).toEqual({
+      kind: 'p',
+      text: 'McCarthy Labs LLC, doing business as McCor Labs, is a software development firm based in Minnesota, United States. This policy explains what happens to information you give us through this website.',
+    })
     expect(allText().join('\n')).not.toContain('Postal address')
   })
 
@@ -335,7 +339,7 @@ describe('legal pages without owner placeholders', () => {
     expect(terms.sections[0]?.blocks).toEqual([
       {
         kind: 'p',
-        text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company.',
+        text: 'These terms apply to your use of this website, operated by McCarthy Labs LLC, a Minnesota limited liability company doing business as McCor Labs.',
       },
     ])
   })
